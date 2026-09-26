@@ -1,0 +1,191 @@
+{
+  "tree_oak": {
+    "file": "res://assets/tree_oak.png",
+    "size": [
+      48,
+      54
+    ],
+    "anchor": [
+      24,
+      53
+    ]
+  },
+  "tree_pine": {
+    "file": "res://assets/tree_pine.png",
+    "size": [
+      34,
+      58
+    ],
+    "anchor": [
+      17,
+      57
+    ]
+  },
+  "dock": {
+    "file": "res://assets/dock.png",
+    "size": [
+      40,
+      132
+    ],
+    "anchor": [
+      0,
+      0
+    ]
+  },
+  "bench": {
+    "file": "res://assets/bench.png",
+    "size": [
+      30,
+      20
+    ],
+    "anchor": [
+      15,
+      19
+    ]
+  },
+  "lantern": {
+    "file": "res://assets/lantern.png",
+    "size": [
+      9,
+      24
+    ],
+    "anchor": [
+      4,
+      23
+    ]
+  },
+  "rock": {
+    "file": "res://assets/rock.png",
+    "size": [
+      13,
+      9
+    ],
+    "anchor": [
+      7,
+      9
+    ]
+  },
+  "rock_small": {
+    "file": "res://assets/rock_small.png",
+    "size": [
+      9,
+      7
+    ],
+    "anchor": [
+      5,
+      7
+    ]
+  },
+  "bush": {
+    "file": "res://assets/bush.png",
+    "size": [
+      26,
+      18
+    ],
+    "anchor": [
+      13,
+      17
+    ]
+  },
+  "lily": {
+    "file": "res://assets/lily.png",
+    "size": [
+      9,
+      5
+    ],
+    "anchor": [
+      4,
+      4
+    ]
+  },
+  "lily_flower": {
+    "file": "res://assets/lily_flower.png",
+    "size": [
+      9,
+      5
+    ],
+    "anchor": [
+      4,
+      4
+    ]
+  },
+  "reeds_0": {
+    "file": "res://assets/reeds_0.png",
+    "size": [
+      13,
+      20
+    ],
+    "anchor": [
+      6,
+      19
+    ]
+  },
+  "reeds_1": {
+    "file": "res://assets/reeds_1.png",
+    "size": [
+      13,
+      20
+    ],
+    "anchor": [
+      6,
+      19
+    ]
+  },
+  "reeds_2": {
+    "file": "res://assets/reeds_2.png",
+    "size": [
+      13,
+      20
+    ],
+    "anchor": [
+      6,
+      19
+    ]
+  },
+  "reeds_3": {
+    "file": "res://assets/reeds_3.png",
+    "size": [
+      13,
+      20
+    ],
+    "anchor": [
+      6,
+      19
+    ]
+  },
+  "hero": {
+    "file": "res://assets/hero.png",
+    "frame": [
+      16,
+      24
+    ],
+    "anchor": [
+      8,
+      23
+    ],
+    "rows": {
+      "down": 0,
+      "up": 1,
+      "left": 2,
+      "seated": 3
+    }
+  },
+  "foam": {
+    "file": "res://assets/foam.png",
+    "cell": 12,
+    "rows": {
+      "clump_s_E": 0,
+      "clump_s_E_thin": 1,
+      "clump_m_E": 2,
+      "clump_m_E_thin": 3,
+      "streak_E": 4,
+      "streak_E_thin": 5,
+      "streak_S": 6,
+      "streak_S_thin": 7,
+      "streak_SE": 8,
+      "streak_SE_thin": 9,
+      "streak_SW": 10,
+      "streak_SW_thin": 11
+    }
+  }
+}
