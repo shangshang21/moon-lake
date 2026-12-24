@@ -17,8 +17,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	for who in [region.game.hero, region.game.partner]:
-		if who == null or who.seated:
+	for who in [region.game.hero, region.game.partner, region.game.dog]:
+		if who == null or who.seated or not who.visible:
 			continue
 		var p: Vector2 = who.position
 		var from: Vector2 = _last.get(who, p)
@@ -37,7 +37,7 @@ func _process(delta: float) -> void:
 		var s: float = -_side.get(who, 1.0)
 		_side[who] = s
 		var across := step.normalized().orthogonal() * 3.0 * s
-		_marks.append({"at": (p + Vector2(across.x, across.y * 0.7 - 1.0)).round(), "wide": absf(step.x) > absf(step.y), "age": 0.0, "small": who == region.game.partner, "mud": mud})
+		_marks.append({"at": (p + Vector2(across.x, across.y * 0.7 - 1.0)).round(), "wide": absf(step.x) > absf(step.y), "age": 0.0, "small": who == region.game.partner, "paw": who == region.game.dog, "mud": mud})
 		if _marks.size() > MAX:
 			_marks.pop_front()
 	_tick += delta
@@ -59,6 +59,8 @@ func _draw() -> void:
 		var size := Vector2(4, 2) if m["wide"] else Vector2(2, 4)
 		if m["small"]:
 			size -= Vector2(1, 0) if m["wide"] else Vector2(0, 1)
+		if m["paw"]:
+			size = Vector2(2, 1)
 		if m["mud"]:
 			draw_rect(Rect2(at, size), Color(0.13, 0.11, 0.12, 0.42 * k))
 			continue

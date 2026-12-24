@@ -13,6 +13,7 @@ const SPEED := 92.0
 var controlled := false
 var leader: CharacterBody2D
 var facing := Facing.DOWN
+var heading := Vector2.ZERO               # 这一刻想往哪边走（走不动也算）：狗靠它知道该让路
 var seated := false
 var leaning := false
 var sprite: Sprite2D
@@ -47,7 +48,7 @@ func _ready() -> void:
 	shape.position = Vector2(0, -3)
 	add_child(shape)
 	collision_layer = 2 if not controlled else 1
-	collision_mask = 1
+	collision_mask = 1 | 4                # 4 是狗
 	shadow = Sprite2D.new()
 	shadow.texture = _shadow_texture()
 	shadow.centered = false
@@ -93,6 +94,7 @@ func _set_frame(row: int, col: int, flip := false) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	heading = Vector2.ZERO
 	if seated:
 		velocity = Vector2.ZERO
 		_animate(delta, Vector2.ZERO)
@@ -121,6 +123,7 @@ func _physics_process(delta: float) -> void:
 	elif is_instance_valid(leader):
 		dir = _follow()
 	var speed := SPEED * (0.62 if not errand.is_empty() else 1.0)   # 去做小事时慢慢走
+	heading = dir.normalized()
 	velocity = dir.normalized() * speed if dir != Vector2.ZERO else Vector2.ZERO
 	move_and_slide()
 	z_index = int(position.y)

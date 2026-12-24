@@ -135,7 +135,6 @@ func _build_props() -> void:
 ## 雪天才有的几样：路边一个雪人，长椅两头各一盏雪灯。
 func _build_winter() -> void:
 	melter(SNOWMAN, SNOWMAN_LIMITS, Vector2(726, 632))
-	body(ellipse_pts(Vector2(726, 628), Vector2(14, 5)))
 	for x in [632, 776]:
 		var at := Vector2(x, 546)
 		melter(SNOW_LAMP, SNOW_LAMP_LIMITS, at, "snow_lantern_glass", lamp(at + Vector2(0, -6), 74.0, 0.62))
@@ -246,16 +245,8 @@ func _build_collision() -> void:
 		for part in Geometry2D.clip_polygons(outline, cut):
 			if not Geometry2D.is_polygon_clockwise(part):
 				body(part)
-	var b: Array = layout["bench"]
-	body(rect_pts(Rect2(b[0] - 48, b[1] - 12, 96, 12)))
-	for l in layout["lanterns"]:
-		body(rect_pts(Rect2(l[0] - 13, l[1] - 5, 8, 5)))
-	body(ellipse_pts(Vector2(layout["oak"][0] - 10, layout["oak"][1] - 4), Vector2(22, 7)))
-	if layout.has("tree_small"):
-		body(ellipse_pts(Vector2(layout["tree_small"][0] - 10, layout["tree_small"][1] - 4), Vector2(16, 6)))
-	for r in layout["rocks"]:
-		var big := String(r[2]) == "rock_big"
-		body(ellipse_pts(Vector2(r[0], r[1] - 4), Vector2(18 if big else 10, 5)))
+	for x in [466, 522]:                 # 栈桥上岸那头的两根木桩
+		body(rect_pts(Rect2(x, 498, 12, 20)))
 	world_edges()
 
 
@@ -379,7 +370,7 @@ func idle_spots(night: bool) -> Array:
 	var S := func(x, y, face, pose, emote, dur): return {"pos": Vector2(x, y), "face": face, "pose": pose, "emote": emote, "dur": dur}
 	var out := [
 		S.call(640, 500, 1, "look", "sparkle" if night else "", 3.2),      # 在岸边看水
-		S.call(860, 498, 1, "look", "", 3.0),
+		S.call(836, 500, 1, "look", "", 3.0),
 		S.call(352, 576, 1, "bend", "flower", 2.6),                         # 蹲下闻花
 		S.call(590, 648, 1, "bend", "flower", 2.6),
 		S.call(862, 626, 1, "bend", "flower", 2.6),

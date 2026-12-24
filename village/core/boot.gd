@@ -4,6 +4,7 @@ extends Node
 
 const CLOCK := preload("res://village/core/clock.gd")
 const ACTOR := preload("res://village/actors/actor.gd")
+const DOG := preload("res://village/actors/dog.gd")
 const HUD := preload("res://village/ui/hud.gd")
 const JOURNAL := preload("res://village/ui/journal.gd")
 const FARM := preload("res://village/core/farm.gd")
@@ -26,6 +27,7 @@ var journal: Control
 var farm: Node
 var hotbar: Node2D
 var partner: CharacterBody2D
+var dog: CharacterBody2D
 var world: Node2D
 var region: Node2D
 var region_id := ""
@@ -118,6 +120,9 @@ func _ready() -> void:
 	partner.name = "Yue"
 	partner.sheet_name = "moon"
 	partner.leader = hero
+	dog = DOG.new()
+	dog.name = "Dog"
+	dog.game = self
 	_fit()
 	_save_when_hidden()
 	saving = qa.is_empty() or qa.has("save")
@@ -131,6 +136,8 @@ func _ready() -> void:
 		hero.facing = resume["facing"]
 		partner.position = hero.position + Vector2(-22, -4)
 		partner.facing = hero.facing
+		dog.joined = true
+		dog.arrive()
 		if region.has_method("snap_camera"):
 			region.snap_camera()
 	else:
@@ -272,7 +279,7 @@ func _parse_url() -> void:
 
 func go_to(id: String, entry: String) -> void:
 	if is_instance_valid(region):
-		for a in [hero, partner]:
+		for a in [hero, partner, dog]:
 			if a.get_parent() == region:
 				region.remove_child(a)
 		region.queue_free()
@@ -283,12 +290,13 @@ func go_to(id: String, entry: String) -> void:
 	region.name = id
 	region.set("game", self)
 	world.add_child(region)
-	for a in [hero, partner]:
+	for a in [hero, partner, dog]:
 		if a.get_parent():
 			a.get_parent().remove_child(a)
 		region.add_child(a)
 	if region.has_method("enter"):
 		region.enter(entry)
+	dog.arrive()
 
 
 ## 音效留位：每个关键时刻都调这里，名字就是要配的声音。现在只记录，最后统一配。

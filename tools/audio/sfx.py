@@ -118,6 +118,11 @@ def sfx():
                                     noise_burst(0.05, 4200, a=0.004, d=0.014, seed=68 + k, hp=1800), offsets=[0, 0.02, 0.075]), 0.20)
         write(f"step_wood_{k}", mix(tone(0.08, 180 + k * 15, None, a=0.001, d=0.02, harm=(1, 0.5)),
                                     noise_burst(0.06, 2500, d=0.012, seed=30 + k)), 0.22)
+    # 拨开草丛：几片叶子前后蹭过去，沙沙的
+    for k in range(3):
+        write(f"rustle_{k}", mix(noise_burst(0.16, 5200, a=0.03, d=0.05, seed=80 + k, hp=2200),
+                                 noise_burst(0.14, 4200, a=0.02, d=0.045, seed=84 + k, hp=1700),
+                                 noise_burst(0.10, 6000, a=0.015, d=0.03, seed=88 + k, hp=2600), offsets=[0, 0.06 + k * 0.015, 0.13]), 0.16)
     write("page", noise_burst(0.35, 5000, a=0.05, d=0.1, seed=40, hp=1500), 0.35)
     write("book_close", mix(noise_burst(0.12, 1200, d=0.03, seed=41), tone(0.1, 140, None, d=0.03)), 0.4)
     write("door", mix(tone(0.4, 90, 70, a=0.01, d=0.12, harm=(1, 0.6, 0.3)), noise_burst(0.3, 800, d=0.08, seed=42)), 0.45)

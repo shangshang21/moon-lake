@@ -37,6 +37,7 @@ var fireflies: CPUParticles2D
 var winter := false                     # 冬天：树是光的、草是枯的，花都没了。有没有雪另说，看 game.nature
 var nature_tex: Texture2D
 var ground_tex: Texture2D
+var soft: Array[Sprite2D] = []           # 花草：人走过去会被拨开
 var standing: Array[Sprite2D] = []       # 立着的东西：都有影子，也都会倒在水洼里
 var _sunlight: Node2D
 var nature_img: Image                   # 每个像素的脾气，见 tools/art/nature.py
@@ -60,6 +61,8 @@ func load_layout(path: String) -> void:
 	game.nature.rebuild_snowman()
 	bodies = Node2D.new()
 	bodies.name = "Collision"
+	if game.qa.has("solids"):           # 配合 --debug-collisions：把实的地方盖在画面最上面看
+		bodies.z_index = 1500
 	add_child(bodies)
 
 
@@ -79,9 +82,9 @@ func tex(name_key: String) -> Texture2D:
 
 ## 以“脚底中点”为锚放一个精灵；z 按脚底的 y 排序，人走到后面就被挡住。
 func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Sprite2D:
+	if name_key == "dog_sleep" or name_key == "dog_stand":      # 狗是活的，见 actors/dog.gd
+		return null
 	if winter:
-		if name_key == "dog_sleep":
-			foot = Vector2(664, 582)
 		name_key = _winter(name_key, foot)
 		if name_key == "":
 			return null
@@ -98,6 +101,11 @@ func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Spr
 	s.z_index = int(foot.y) + z_offset
 	s.material = _coat(name_key, foot, t)
 	add_child(s)
+	if is_soft(name_key):
+		if t.get_height() > 13 and not name_key.begins_with("lily"):
+			soft.append(s)
+	else:
+		make_solid(name_key, s)
 	if outdoors and not name_key.begins_with("lily") and t.get_height() > 13:
 		standing.append(s)
 	return s
@@ -163,6 +171,9 @@ func _coat(name_key: String, foot: Vector2, t: Texture2D) -> Material:
 		m.set_shader_parameter("need", 5.0)
 		m.set_shader_parameter("bury", 0.0)
 	m.set_shader_parameter("seed", float(hash(name_key) % 97))
+	for k in BENDS:
+		if name_key.begins_with(k):
+			m.set_shader_parameter("bend", 1.0)
 	_coats[name_key] = m
 	return m
 
@@ -220,8 +231,6 @@ const BURIED := ["daisy", "primrose", "buttercup", "lupin", "forget", "clover", 
 func _winter(name_key: String, foot: Vector2) -> String:
 	if name_key.begins_with("lily"):
 		return ""
-	if name_key == "dog_sleep":          # 下雪天狗可不睡外头，它要玩
-		return "dog_stand"
 	if not name_key in BURIED:
 		return name_key
 	var h := int(foot.x * 7.0 + foot.y * 13.0) % 20
@@ -400,6 +409,59 @@ func _build_fireflies() -> void:
 
 # --- 碰撞 ---------------------------------------------------------------------
 
+## 能从身上走过去的只有这些花草，别的摆设一律是实的。以后加新东西，不用记得给它写墙。
+const SOFT := ["tuft", "clover", "tiny", "lupin", "daisy", "primrose", "buttercup", "forget", "tallgrass", "fern", "mush", "drygrass", "seedling", "drift", "lily", "reeds", "wall_", "dried", "scarf"]
+## 花草里能被拨开、会被风吹弯的
+const BENDS := ["tuft", "clover", "tiny", "lupin", "daisy", "primrose", "buttercup", "forget", "tallgrass", "fern", "drygrass", "seedling", "reeds"]
+var solids: Array[Dictionary] = []        # {name, sprite, base}：base 是它脚底下占的那一块，自检也用它
+
+
+static func is_soft(name_key: String) -> bool:
+	for k in SOFT:
+		if name_key.begins_with(k):
+			return true
+	return false
+
+
+## 从图里量：最底下几排不透明的格子有多宽，就占多宽；越高的东西，脚底下占得越深。
+static var _bases := {}
+
+
+func base_of(name_key: String, t: Texture2D) -> Rect2:
+	if _bases.has(name_key):
+		return _bases[name_key]
+	var img := t.get_image()
+	var w := img.get_width()
+	var h := img.get_height()
+	var rows := clampi(int(h * 0.14), 3, 9)
+	var x0 := w
+	var x1 := -1
+	for y in range(h - rows, h):
+		for x in w:
+			if img.get_pixel(x, y).a > 0.5:
+				x0 = mini(x0, x)
+				x1 = maxi(x1, x)
+	if x1 < 0:
+		return Rect2()
+	var deep := clampf(h * 0.22, 5.0, 13.0)
+	var r := Rect2(x0 - floorf(w / 2.0), -deep, x1 - x0 + 1, deep)
+	_bases[name_key] = r
+	return r
+
+
+func make_solid(name_key: String, s: Sprite2D) -> void:
+	var r := base_of(name_key, s.texture)
+	if r.size.x < 2.0:
+		return
+	if s.flip_h:
+		r.position.x = -r.end.x
+	r.position += s.position
+	# 四角磨圆：贴着走的时候能滑过去，不会挂住
+	var c := minf(4.0, minf(r.size.x, r.size.y) * 0.4)
+	body(PackedVector2Array([r.position + Vector2(c, 0), Vector2(r.end.x - c, r.position.y), Vector2(r.end.x, r.position.y + c), Vector2(r.end.x, r.end.y - c), r.end - Vector2(c, 0), Vector2(r.position.x + c, r.end.y), Vector2(r.position.x, r.end.y - c), Vector2(r.position.x, r.position.y + c)]))
+	solids.append({"name": name_key, "sprite": s, "base": r})
+
+
 func rect_pts(r: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
 
@@ -457,8 +519,31 @@ func _part_leaves(delta: float) -> void:
 		s.modulate.a = move_toward(s.modulate.a, 0.42 if hidden else 1.0, delta * 3.0)
 
 
+## 人和狗走过花草：告诉着色器他们在哪儿，草往两边倒；新碰到一丛，就沙沙响一声。
+var _brushed: Sprite2D
+var _rustle_t := 0.0
+
+
+func _brush(delta: float) -> void:
+	var r := RenderingServer
+	r.global_shader_parameter_set("walker_a", game.hero.position)
+	r.global_shader_parameter_set("walker_b", game.partner.position)
+	r.global_shader_parameter_set("walker_c", game.dog.position)
+	_rustle_t -= delta
+	if _rustle_t > 0.0 or game.hero.heading == Vector2.ZERO:
+		return
+	for s in soft:
+		var d: Vector2 = s.position - game.hero.position
+		if s != _brushed and absf(d.x) < 11.0 and absf(d.y) < 6.0 and snow_depth(s.position) < 4.0:
+			_brushed = s
+			_rustle_t = 0.22
+			game.sfx("rustle_%d" % (randi() % 3), -8.0, 0.14)
+			return
+
+
 func update_camera(delta: float) -> void:
 	_part_leaves(delta)
+	_brush(delta)
 	_cam_pos = _cam_pos.lerp(_clamp_view(camera_target()), 1.0 - exp(-delta * camera_speed()))
 	camera.position = _cam_pos.round()
 	_move_snow()

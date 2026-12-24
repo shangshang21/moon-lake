@@ -70,6 +70,22 @@ n_ice={
 "type": "float",
 "value": 0.0
 }
+walker_a={
+"type": "vec2",
+"value": Vector2(-999, -999)
+}
+walker_b={
+"type": "vec2",
+"value": Vector2(-999, -999)
+}
+walker_c={
+"type": "vec2",
+"value": Vector2(-999, -999)
+}
+n_wind={
+"type": "float",
+"value": 0.0
+}
 n_winter={
 "type": "float",
 "value": 0.0

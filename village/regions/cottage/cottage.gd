@@ -32,9 +32,6 @@ func _ready() -> void:
 		var s := place(key, Vector2(layout[key][0], layout[key][1]))
 		if key in ["fireplace", "bookshelf", "kitchen"]:
 			s.z_index = 100           # 靠后墙的东西永远在人后面
-	var dog := place("dog_sleep", Vector2(layout["dog"][0], layout["dog"][1]))
-	if dog:
-		dog.z_index = 161
 	for p in layout["plants"]:
 		place("plant", Vector2(p[0], p[1]))
 	# 炉火：三帧轮播，不受室内光影响；地上一大圈会呼吸的暖光
@@ -82,14 +79,10 @@ func _build_collision() -> void:
 	body(rect_pts(Rect2(0, 330, 296, 30)))
 	body(rect_pts(Rect2(344, 330, 296, 30)))
 	body(rect_pts(Rect2(296, 352, 48, 8)))
-	var foot := {"sofa": Vector2(112, 18), "table": Vector2(96, 22), "bed": Vector2(104, 96), "desk": Vector2(64, 16),
-		"kitchen": Vector2(116, 14), "floor_lamp": Vector2(14, 6)}
-	for key in foot:
-		var at := Vector2(layout[key][0], layout[key][1])
-		var sz: Vector2 = foot[key]
-		body(rect_pts(Rect2(at.x - sz.x / 2, at.y - sz.y, sz.x, sz.y)))
-	for p in layout["plants"]:
-		body(rect_pts(Rect2(p[0] - 8, p[1] - 6, 16, 6)))
+	var b: Array = layout["bed"]                                       # 床是躺着的一大块，不只脚底那一条
+	body(rect_pts(Rect2(b[0] - 52, b[1] - 96, 104, 96)))
+	var t: Array = layout["table"]
+	body(rect_pts(Rect2(t[0] - 48, t[1] - 22, 96, 22)))
 
 
 func tint(hour: float) -> Color:
@@ -178,7 +171,7 @@ func ambience(night: float) -> Dictionary:
 func idle_spots(night: bool) -> Array:
 	var S := func(x, y, face, pose, emote, dur): return {"pos": Vector2(x, y), "face": face, "pose": pose, "emote": emote, "dur": dur}
 	var out := [
-		S.call(440, 168, 3, "pet", "heart", 3.4),                          # 摸摸狗
+		S.call(440, 172, 3, "pet", "heart", 3.4) if game.dog.in_bed else null,                          # 摸摸狗
 		S.call(300, 156, 1, "reach", "sparkle", 3.0),                       # 在炉火前烤手
 		S.call(380, 136, 1, "look", "heart", 2.8),                          # 看墙上的照片
 		S.call(214, 146, 1, "reach", "note", 2.8),                          # 翻书架

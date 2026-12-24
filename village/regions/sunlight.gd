@@ -57,6 +57,7 @@ func build() -> void:
 		_glows.append({"from": g, "mirror": m})
 	_pair(region.game.partner.sprite)
 	_pair(region.game.hero.sprite)
+	_pair(region.game.dog.sprite)
 
 
 func _pair(from: Sprite2D) -> void:

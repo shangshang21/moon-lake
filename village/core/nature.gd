@@ -289,6 +289,7 @@ func push() -> void:
 	r.global_shader_parameter_set("n_fresh", fresh)
 	r.global_shader_parameter_set("n_snowed", fposmod(snowed, 64.0))
 	r.global_shader_parameter_set("n_wet", wet)
+	r.global_shader_parameter_set("n_wind", wind)
 	r.global_shader_parameter_set("n_pool", pool)
 	r.global_shader_parameter_set("n_rain", drops)
 	r.global_shader_parameter_set("n_frozen", frozen)

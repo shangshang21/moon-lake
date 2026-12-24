@@ -124,11 +124,9 @@ func _build_winter() -> void:
 		var s := place("fir", at)
 		glass("fir_glass", at + s.offset, int(at.y) + 1)
 		lamp(at + Vector2(0, -40), 120.0, 0.62)
-		body(ellipse_pts(at + Vector2(0, -5), Vector2(20, 6)))
 		place("parcels", at + Vector2(-4, 14))
 	place("sled", Vector2(232, 420))
 	melter(SNOWMAN, SNOWMAN_LIMITS, Vector2(676, 372))
-	body(ellipse_pts(Vector2(676, 368), Vector2(14, 5)))
 
 
 func on_snow(p: Vector2) -> bool:
@@ -139,22 +137,12 @@ func on_snow(p: Vector2) -> bool:
 func _build_collision() -> void:
 	var at := Vector2(layout["cottage"][0], layout["cottage"][1])
 	body(rect_pts(Rect2(at.x - 126, at.y - 110, 252, 104)))
-	var w: Array = layout["well"]
-	body(ellipse_pts(Vector2(w[0], w[1] - 6), Vector2(26, 8)))
-	var p: Array = layout["woodpile"]
-	body(rect_pts(Rect2(p[0] - 26, p[1] - 10, 52, 10)))
-	var b: Array = layout["barrel"]
-	body(rect_pts(Rect2(b[0] - 11, b[1] - 8, 22, 8)))
 	# 菜垄有碰撞，垄之间的走道能走：人站在走道里，对着上一垄或下一垄干活
 	var g: Array = layout["garden"]
 	var row_y: float = g[1] + 18
 	while row_y < g[3]:
 		body(rect_pts(Rect2(g[0], row_y - 14, g[2] - g[0], 17)))
 		row_y += 30
-	var m: Array = layout["mailbox"]
-	body(rect_pts(Rect2(m[0] - 3, m[1] - 4, 6, 4)))
-	for t in [layout["oak"], layout["tree_small"]]:
-		body(ellipse_pts(Vector2(t[0] - 10, t[1] - 4), Vector2(18, 6)))
 	world_edges()
 
 
