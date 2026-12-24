@@ -38,6 +38,8 @@ def props():
     Image.fromarray(gl).save(OUT/'lantern_glass.png');print('\n灯笼纸面在',(int(x0),int(y0)),gl.shape,'灯柱',lan.size);json.dump({'glass':[int(x0),int(y0),int(x1-x0),int(y1-y0)],'size':list(lan.size)},open(HERE/'lantern.json','w'))
 # 对岸：桥、渔夫门口、小码头之间踩出来的细路（只有土，没有踏石）
 TRAILS=[[(1092,396),(1146,350),(1176,304),(1176,238),(1160,214),(1153,172)],[(1156,186),(1116,192),(1078,187)]]
+EAST=[(1158,330),(1196,360),(1240,382),(1310,388)]                # 往东出去是村口
+TRAILS.append(EAST)
 HUT=(1186,158)
 def noise(seed,cell,oct=2):
     r=np.random.default_rng(seed);o=np.zeros((H,W));t=0
@@ -86,7 +88,7 @@ def ground(save=True):
     for q in TRAILS:
         Q=np.array(L.chaikin(q,3,closed=False),float)
         for (x0,y0),(x1,y1) in zip(Q,Q[1:]):
-            vx,vy=x1-x0,y1-y0;t=np.clip(((xx-x0)*vx+(yy-y0)*vy)/(vx*vx+vy*vy+1e-9),0,1);pd=np.minimum(pd,np.hypot(xx-x0-vx*t,(yy-y0-vy*t)*1.3)*1.25+5.5)
+            vx,vy=x1-x0,y1-y0;t=np.clip(((xx-x0)*vx+(yy-y0)*vy)/(vx*vx+vy*vy+1e-9),0,1);pd=np.minimum(pd,np.hypot(xx-x0-vx*t,(yy-y0-vy*t)*1.3)*1.25+(5.5 if q is not EAST else -5.5+(n1-.5)*-22))
     pe=pd+(n2-.5)*13+(n3-.5)*8;dirt=(pe+(n1-.5)*26<8)&land&~bank;D=tint(tile('dirt'),(.95,.98,.98));base[dirt]=D[dirt]
     up=lambda a,k=1:np.vstack([a[k:],a[-1:].repeat(k,0)]);dn=lambda a,k=1:np.vstack([a[:1].repeat(k,0),a[:-k]])
     e=dirt&dn(~dirt)|dirt&dn(~dirt,2);base[e]=tint(base[e],(.66,.60,.66))        # 草投在土上的细影

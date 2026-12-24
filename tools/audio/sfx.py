@@ -130,6 +130,37 @@ def sfx():
     write("select", tone(0.06, 1100, None, a=0.001, d=0.02), 0.2)
 
 
+def lane():
+    """村口：铜板、碗、吸溜面、猫、灶上的锅"""
+    ring = lambda f, d: tone(0.5, f, None, a=0.0008, d=d, harm=(1.0, 0.0, 0.32, 0.0, 0.14))
+    write("coin", mix(ring(2350, 0.05), ring(3120, 0.09), noise_burst(0.03, 6000, d=0.006, seed=91, hp=2500), offsets=[0, 0.055, 0.052]), 0.22)
+    # 粗瓷碗搁在木桌上：先是木头闷的一下，再是碗沿一点点响
+    write("bowl", mix(tone(0.12, 165, 130, a=0.001, d=0.03, harm=(1, 0.5)), tone(0.35, 1240, None, a=0.001, d=0.06, harm=(1, 0.0, 0.25)),
+                      tone(0.3, 1310, None, a=0.001, d=0.05, harm=(1, 0.0, 0.2)), noise_burst(0.05, 2600, d=0.01, seed=92), offsets=[0, 0.004, 0.17, 0]), 0.42)
+    for k in range(2):
+        rng = random.Random(95 + k); n = int((0.42 + k * 0.12) * SR); lp = Lowpass(1500); hp = Lowpass(420); out = []
+        for i in range(n):
+            u = i / n; lp.a = 1 - math.exp(-2 * math.pi * (900 + 2600 * u) / SR)
+            x = lp(rng.uniform(-1, 1)); x -= hp(x); flap = 0.55 + 0.45 * math.sin(2 * math.pi * (26 + 14 * u) * i / SR)
+            out.append(x * flap * math.sin(math.pi * u) ** 0.7 * (0.5 + 0.5 * u))
+        write(f"slurp_{k}", out, 0.22)
+    rng = random.Random(97); lp = Lowpass(420); out = []
+    for i in range(int(2.4 * SR)):                       # 呼噜：每秒二十几下的小鼓点，吸气呼气两种音色
+        t = i / SR; breath = (t % 1.2) / 1.2; f = 25.0 if breath < 0.5 else 22.0; ph = (t * f) % 1.0
+        out.append((lp(rng.uniform(-1, 1)) * 1.4 + 0.5 * math.sin(2 * math.pi * 74 * t)) * math.exp(-ph * 5.5) * (0.35 + 0.65 * abs(math.sin(math.pi * breath * 2))) * min(1, t / 0.2, (2.4 - t) / 0.4))
+    write("purr", out, 0.4)
+    # 灶上：油在锅里细细地响，隔一会儿铲子刮一下锅
+    rng = random.Random(98); n = int(9.0 * SR); lp = Lowpass(5200); hp = Lowpass(1500); low = Lowpass(260); out = []; g = 0.6
+    for i in range(n):
+        if i % 700 == 0: g += (rng.uniform(0.35, 0.9) - g) * 0.3
+        x = lp(rng.uniform(-1, 1)); x -= hp(x); pop = rng.uniform(0.5, 1) if rng.random() < 0.0016 else 0.0
+        out.append(x * 0.5 * g + pop * 0.55 + low(rng.uniform(-1, 1)) * 0.9)
+    for t0, f in [(1.3, 1750), (1.62, 1900), (5.1, 1680), (5.38, 1850), (5.7, 1780)]:
+        scrape = mix(noise_burst(0.16, 4800, a=0.03, d=0.05, seed=int(t0 * 100), hp=2000), [v * 0.35 for v in tone(0.22, f, f * 1.03, a=0.004, d=0.07, harm=(1, 0, 0.4))])
+        for i, v in enumerate(scrape): out[int(t0 * SR) + i] += v * 0.55
+    write("amb_wok", loop_seamless(out), 0.3)
+
+
 # ------------------------------------------------------------------ 环境声（循环）
 
 def crickets(dur=8.0):
@@ -291,7 +322,11 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["weather"]:
         weather()
         raise SystemExit
+    if sys.argv[1:] == ["lane"]:
+        lane()
+        raise SystemExit
     sfx()
+    lane()
     weather()
     ambience()
     print("audio ok", len(list(OUT.glob("*.wav"))))

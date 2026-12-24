@@ -80,7 +80,7 @@ def big(m,n):
     for v in (0,1):
         q=m if v==0 else ~m;l,k=nd.label(q);z=nd.sum(q,l,range(1,k+1));m=np.isin(l,1+np.where(z>=n)[0]) if v==0 else ~np.isin(l,1+np.where(z>=n)[0])
     return m
-def ground(src,out,seed,paths,stones=True,garden=None):
+def ground(src,out,seed,paths,stones=True,garden=None,tracks=()):
     a=np.asarray(Image.open(src).convert('RGBA')).astype(int);H,W=a.shape[:2];c=a[...,:3].astype(float);op=a[...,3]>127;r,g,b=c[...,0],c[...,1],c[...,2];l=c@np.array([.3,.59,.11]);T=tiles();yy,xx=np.mgrid[0:H,0:W];tile=lambda n:T[n][yy%156,xx%156].astype(float)
     n1,n2,n3=lake.noise(seed+2,120),lake.noise(seed,26),lake.noise(seed+1,9,1);green=(g>r*1.04)&(g>b*1.02);dirt=op&(r>g*1.22)&(r>b*1.1)
     w=nd.gaussian_filter(np.where(green&op,1.,0),7)+1e-6;L=nd.gaussian_filter(np.where(green&op,l,0),7)/w;L=np.where(w>.05,L,120)                 # 原来哪里亮、哪里是树荫
@@ -90,7 +90,7 @@ def ground(src,out,seed,paths,stones=True,garden=None):
     q=lake.noise(seed+5,11);long_=q[yy,(xx/7).astype(int)]*.62+q[yy,(xx/3).astype(int)+300]*.38;v=long_>.64;v=big(v,60);out_[v]*=np.array([.955,.965,.99]);e=v&~np.vstack([v[:1]*False,v[:-1]])&~dark;out_[e]=SNOW[0]
     # 小路：比夏天宽一点，是踩实了的雪
     pd=np.full((H,W),1e9)
-    for q in paths:
+    for q in list(paths)+list(tracks):
         P=np.array(lake.L.chaikin(q,3,closed=False),float)
         for (x0,y0),(x1,y1) in zip(P,P[1:]):
             vx,vy=x1-x0,y1-y0;t=np.clip(((xx-x0)*vx+(yy-y0)*vy)/(vx*vx+vy*vy+1e-9),0,1);pd=np.minimum(pd,np.hypot(xx-x0-vx*t,(yy-y0-vy*t)*1.2))
@@ -119,7 +119,7 @@ def ground(src,out,seed,paths,stones=True,garden=None):
         bank=big(dirt&(yy<330),60);out_[bank&~near]=c[bank&~near]*np.array([.86,.88,1.0]);lip=bank&~np.vstack([bank[:1]*False,bank[:-1]]);out_[lip]=SNOW[1]
     o=np.dstack([out_.clip(0,255),a[...,3]]).astype(np.uint8);Image.fromarray(o).save(out);print(out.name,'地面好了')
 def grounds():
-    ground(A/'moon_lake/ground.png',ML/'ground.png',41,[lake.L.PATH]+lake.TRAILS);import home;ground(A/'yard/ground.png',YD/'ground.png',43,home.PATHS,garden=home.GARDEN)
+    ground(A/'moon_lake/ground.png',ML/'ground.png',41,[lake.L.PATH]+lake.TRAILS);import home;ground(A/'yard/ground.png',YD/'ground.png',43,home.PATHS,garden=home.GARDEN);import lane;ground(A/'lane/ground.png',O/'lane/ground.png',47,lane.PATHS,tracks=lane.TRACKS)
 def house():
     like=A/'yard/cottage.png';im=fit('w_house',0,0,None,like=like,colors=96);o=paste_like(im,like);o.save(YD/'cottage.png');print()
     # 窗光：和夏天同一套规则，按雪屋自己的窗格来

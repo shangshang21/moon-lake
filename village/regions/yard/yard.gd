@@ -77,7 +77,8 @@ func _build_fence() -> void:
 	var x1: int = f[2]
 	var y1: int = f[3]
 	# 一段篱笆 54 像素（两根柱子的间距），从门两边往外排，柱子正好叠在一起
-	for run in [[x0, gate[0], y0], [gate[1], x1, y0], [x0, x1, y1]]:
+	var south: Array = layout["gate2"]                 # 南边也有个门，出去是村口
+	for run in [[x0, gate[0], y0], [gate[1], x1, y0], [x0, south[0], y1], [south[1], x1, y1]]:
 		var n := int(round((run[1] - run[0]) / 54.0))
 		var start: int = run[1] - n * 54 if run[0] == x0 and run[1] == gate[0] else run[0]
 		for k in range(n):

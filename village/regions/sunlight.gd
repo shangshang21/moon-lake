@@ -16,6 +16,7 @@ var _shade_mat: ShaderMaterial
 var _puddle_mat: ShaderMaterial
 var _glow_mat: ShaderMaterial
 var _glows: Array[Dictionary] = []
+var _cloths: Array[Dictionary] = []     # 撑着的油布：{poly, foot, high}
 
 
 func build() -> void:
@@ -46,6 +47,12 @@ func build() -> void:
 	all.sort_custom(func(a, b): return a.position.y < b.position.y)
 	for s in all:
 		_pair(s)
+	for c in region.cloths:                                        # 布是平的，影子得是一整片，不能照着正面的轮廓压扁
+		var p := Polygon2D.new()
+		p.color = Color.WHITE
+		p.antialiased = false
+		_shadows.add_child(p)
+		_cloths.append({"poly": p, "foot": c["foot"], "high": c["high"]})
 	for g in region.lamp_glass:                                    # 亮着的窗和灯，也倒在水里
 		var m := Sprite2D.new()
 		m.centered = false
@@ -101,6 +108,10 @@ func update(view: Rect2, night: float) -> void:
 	var low := clampf(1.0 - sun.z, 0.0, 1.0)
 	var lean := Vector2(-sun.x * (0.55 + low * 0.9), 0.20 + low * 0.35)
 	var seen := view.grow(140.0)
+	for c in _cloths:
+		var r: Rect2 = c["foot"]
+		var to := (lean * float(c["high"])).round()
+		c["poly"].polygon = PackedVector2Array([r.position + to, Vector2(r.end.x, r.position.y) + to, r.end + to, Vector2(r.position.x, r.end.y) + to])
 	for p in _pairs:
 		var from: Sprite2D = p["from"]
 		var at: Vector2 = from.global_position

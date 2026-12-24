@@ -39,6 +39,7 @@ var nature_tex: Texture2D
 var ground_tex: Texture2D
 var soft: Array[Sprite2D] = []           # 花草：人走过去会被拨开
 var standing: Array[Sprite2D] = []       # 立着的东西：都有影子，也都会倒在水洼里
+var cloths: Array[Dictionary] = []                             # 撑起来的油布，影子单独画
 var _sunlight: Node2D
 var nature_img: Image                   # 每个像素的脾气，见 tools/art/nature.py
 var ground_mat: ShaderMaterial
@@ -70,7 +71,7 @@ func load_layout(path: String) -> void:
 
 func tex(name_key: String) -> Texture2D:
 	# 先找本区域的图，找不到再用月见湖的通用摆设（树、灌木、石头……）
-	var dirs := [art_dir, "res://village/art/moon_lake/"]
+	var dirs := [art_dir, "res://village/art/moon_lake/", "res://village/art/yard/"]
 	if winter:
 		dirs = ["res://village/art/nature/bare/"] + dirs + ["res://village/art/snow/moon_lake/"]
 	for dir in dirs:
@@ -146,7 +147,7 @@ var _coats := {}
 
 
 func snow_tex(name_key: String) -> Texture2D:
-	for dir in [art_dir.replace("village/art/", "village/art/snow/"), "res://village/art/snow/moon_lake/"]:
+	for dir in [art_dir.replace("village/art/", "village/art/snow/"), "res://village/art/snow/moon_lake/", "res://village/art/snow/yard/"]:
 		var path: String = dir + name_key + ".png"
 		if ResourceLoader.exists(path):
 			return load(path)

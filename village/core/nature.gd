@@ -23,7 +23,7 @@ const KINDS := {
 # 每个月白天的平均气温（没有特指哪个地方：温带，四季分明）
 const MONTH_TEMP := [-1.0, 2.0, 8.0, 15.0, 20.0, 24.0, 27.0, 26.0, 21.0, 15.0, 8.0, 1.0]
 
-const DAY_LONG := [9.8, 10.8, 12.0, 13.2, 14.3, 14.8, 14.5, 13.5, 12.3, 11.1, 10.1, 9.5]      # 每个月白天有多长（小时），只管太阳晒化多少雪
+const DAY_LONG := [9.8, 10.8, 12.0, 13.2, 14.3, 14.8, 14.5, 13.5, 12.3, 11.1, 10.1, 9.5]      # 每个月白天有多长（小时），天色和化雪都看它
 const GONE := 60.0                # 化到这个数，连掉在地上的围巾也收走了
 
 var game: Node
@@ -66,6 +66,7 @@ func setup(g: Node) -> void:
 		var md := String(g.qa["date"]).split("-")
 		month = int(md[0])
 		day = int(md[1])
+	SKY.long = daylight()
 	if g.snowy:
 		month = 12 if not winter() else month
 		sky = "snow"
@@ -91,6 +92,7 @@ func setup(g: Node) -> void:
 		temp = float(g.qa["temp"])
 		temp_held = true
 	frozen = 1.0 if temp < -1.0 else 0.0
+	_fall()
 	push()
 
 
@@ -109,6 +111,12 @@ func _settle() -> void:
 	raining = k[2]
 	wind = k[4]
 	temp = _temp_goal()
+
+
+## 今天白天有多长：相邻两个月之间慢慢过渡。
+func daylight() -> float:
+	var next: float = DAY_LONG[month % 12] if day > 15 else DAY_LONG[(month + 10) % 12]
+	return lerpf(DAY_LONG[month - 1], next, absf(day - 15) / 30.0)
 
 
 func _temp_goal() -> float:
@@ -195,6 +203,13 @@ func _thunder(delta: float) -> void:
 		get_tree().create_timer(far).timeout.connect(func(): game.sfx("thunder_%d" % _rng.randi_range(0, 1), -4.0 - far * 3.0, 0.12))
 
 
+## 天上掉的是雪还是雨：太暖，落下来就是雨；中间那一段是雨夹雪。
+func _fall() -> void:
+	var cold := 1.0 - smoothstep(0.5, 2.5, temp)
+	flakes = snowing * cold
+	drops = maxf(raining, snowing * 0.25 * (1.0 - cold))
+
+
 ## 往前走 h 个游戏小时。
 func step(h: float) -> void:
 	if not held:
@@ -209,11 +224,10 @@ func step(h: float) -> void:
 	wind = lerpf(wind, k[4], ease)
 	if not temp_held:
 		temp = lerpf(temp, _temp_goal(), 1.0 - exp(-h * 0.9))
-	var long: float = DAY_LONG[month - 1]
+	var long := daylight()
+	SKY.long = long
 	var sun := sin(PI * clampf((hour - 12.2 + long / 2.0) / long, 0.0, 1.0)) * (1.0 - cloud)
-	var cold := 1.0 - smoothstep(0.5, 2.5, temp)                    # 太暖，落下来就是雨；中间那一段是雨夹雪
-	flakes = snowing * cold
-	drops = maxf(raining, snowing * 0.25 * (1.0 - cold))
+	_fall()
 	fresh += flakes * h * (1.0 - smoothstep(16.0, 28.0, snow_average()))      # 再厚就压实了，不会一直往上长
 	snowed += flakes * h
 	# 化雪：靠暖，也靠晒；下着雨化得更快。先化新雪，化不掉的压成旧雪
@@ -273,7 +287,7 @@ func rebuild_snowman() -> void:
 func light() -> Array:
 	var h: float = game.clock.hour
 	var night: float = SKY.night_at(h)
-	var k := clampf((h - 6.0) / 12.5, 0.0, 1.0)                    # 0 日出 → 1 日落
+	var k := clampf((SKY.sun_hour(h) - 6.0) / 12.5, 0.0, 1.0)                    # 0 日出 → 1 日落
 	var dir := Vector3(lerpf(-0.85, 0.85, k), -0.50, 0.42 + 0.60 * sin(k * PI)).lerp(Vector3(-0.55, -0.45, 0.70), night).normalized()
 	return [dir, (1.0 - smoothstep(0.35, 0.85, cloud)) * lerpf(1.0, 0.7, night)]
 

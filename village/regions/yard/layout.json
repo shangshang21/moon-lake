@@ -380,8 +380,8 @@
  "bushes": [],
  "rocks": [
   [
-   604,
-   466,
+   548,
+   472,
    "rock_mid"
   ],
   [
@@ -490,6 +490,11 @@
    357,
    392,
    0
+  ],
+  "lane": [
+   633,
+   688,
+   1
   ]
  },
  "exits": [
@@ -501,6 +506,16 @@
     36
    ],
    "to": "moon_lake",
+   "entry": "yard"
+  },
+  {
+   "rect": [
+    600,
+    704,
+    66,
+    40
+   ],
+   "to": "lane",
    "entry": "yard"
   }
  ],
@@ -589,8 +604,8 @@
   ],
   [
    "lupin",
-   606,
-   612,
+   582,
+   604,
    false
   ],
   [
@@ -763,14 +778,14 @@
   ],
   [
    "lupin",
-   598,
-   564,
+   524,
+   536,
    true
   ],
   [
    "lupin",
-   524,
-   536,
+   576,
+   577,
    false
   ],
   [
@@ -1002,12 +1017,6 @@
    false
   ],
   [
-   "tuft_2",
-   638,
-   674,
-   false
-  ],
-  [
    "tiny_white",
    765,
    280,
@@ -1017,19 +1026,19 @@
    "tuft_2",
    661,
    472,
-   true
+   false
   ],
   [
    "tuft_2",
    731,
    626,
-   false
+   true
   ],
   [
    "tuft_2",
    913,
    624,
-   true
+   false
   ],
   [
    "tuft_2",
@@ -1041,7 +1050,7 @@
    "tuft_2",
    441,
    386,
-   false
+   true
   ],
   [
    "tiny_white",
@@ -1053,31 +1062,31 @@
    "tuft_2",
    292,
    424,
-   true
+   false
   ],
   [
    "tuft_1",
    576,
    384,
-   false
+   true
   ],
   [
    "tiny_yellow",
    977,
    661,
-   true
+   false
   ],
   [
    "tuft_0",
    212,
    704,
-   false
+   true
   ],
   [
    "tiny_white",
    586,
    259,
-   true
+   false
   ],
   [
    "tuft_0",
@@ -1089,7 +1098,7 @@
    "tuft_0",
    628,
    194,
-   false
+   true
   ],
   [
    "tuft_0",
@@ -1107,25 +1116,25 @@
    "tuft_2",
    888,
    374,
-   true
+   false
   ],
   [
    "tiny_yellow",
    156,
    242,
-   false
+   true
   ],
   [
    "tuft_2",
    282,
    711,
-   true
+   false
   ],
   [
    "tuft_1",
    687,
    335,
-   false
+   true
   ],
   [
    "tiny_yellow",
@@ -1137,7 +1146,7 @@
    "tuft_2",
    171,
    431,
-   true
+   false
   ],
   [
    "tuft_0",
@@ -1149,13 +1158,13 @@
    "tiny_yellow",
    400,
    531,
-   false
+   true
   ],
   [
    "tuft_0",
    451,
    610,
-   true
+   false
   ],
   [
    "clover",
@@ -1167,43 +1176,43 @@
    "tuft_2",
    555,
    278,
-   false
+   true
   ],
   [
    "tuft_2",
    728,
    312,
-   true
+   false
   ],
   [
    "tuft_1",
    571,
    661,
-   false
+   true
   ],
   [
    "tuft_0",
    1024,
    625,
-   true
+   false
   ],
   [
    "tiny_yellow",
    443,
    583,
-   false
+   true
   ],
   [
    "tuft_0",
    306,
    381,
-   true
+   false
   ],
   [
    "tuft_2",
    279,
    659,
-   false
+   true
   ],
   [
    "tuft_0",
@@ -1215,19 +1224,19 @@
    "clover",
    311,
    480,
-   true
+   false
   ],
   [
    "tuft_1",
    580,
    293,
-   false
+   true
   ],
   [
    "tiny_white",
    755,
    669,
-   true
+   false
   ],
   [
    "tuft_2",
@@ -1239,13 +1248,13 @@
    "tuft_2",
    921,
    285,
-   false
+   true
   ],
   [
    "tiny_white",
    1129,
    562,
-   true
+   false
   ],
   [
    "tiny_white",
@@ -1263,13 +1272,13 @@
    "tuft_0",
    240,
    602,
-   false
+   true
   ],
   [
    "tiny_white",
    612,
    181,
-   true
+   false
   ],
   [
    "tuft_2",
@@ -1281,7 +1290,7 @@
    "clover",
    539,
    502,
-   false
+   true
   ],
   [
    "tuft_0",
@@ -1317,25 +1326,19 @@
    "clover",
    667,
    252,
-   true
+   false
   ],
   [
    "tuft_2",
    626,
    234,
-   false
-  ],
-  [
-   "tuft_2",
-   627,
-   633,
    true
   ],
   [
    "clover",
    273,
    435,
-   true
+   false
   ],
   [
    "tiny_yellow",
@@ -1347,7 +1350,7 @@
    "tuft_2",
    696,
    716,
-   false
+   true
   ],
   [
    "clover",
@@ -1365,7 +1368,7 @@
    "tuft_2",
    349,
    699,
-   false
+   true
   ],
   [
    "tuft_0",
@@ -1377,7 +1380,7 @@
    "clover",
    205,
    558,
-   true
+   false
   ],
   [
    "tuft_1",
@@ -1389,7 +1392,7 @@
    "clover",
    796,
    580,
-   false
+   true
   ],
   [
    "tiny_white",
@@ -1419,7 +1422,7 @@
    "tiny_yellow",
    163,
    679,
-   true
+   false
   ],
   [
    "tuft_0",
@@ -1431,7 +1434,7 @@
    "tiny_yellow",
    428,
    544,
-   false
+   true
   ],
   [
    "tiny_white",
@@ -1443,7 +1446,7 @@
    "tuft_1",
    1045,
    642,
-   true
+   false
   ],
   [
    "tuft_0",
@@ -1455,7 +1458,7 @@
    "tuft_0",
    954,
    653,
-   false
+   true
   ],
   [
    "tuft_0",
@@ -1467,7 +1470,7 @@
    "tuft_1",
    693,
    524,
-   true
+   false
   ],
   [
    "tuft_0",
@@ -1479,7 +1482,7 @@
    "tuft_2",
    493,
    682,
-   false
+   true
   ],
   [
    "tiny_white",
@@ -1491,19 +1494,19 @@
    "tuft_1",
    709,
    666,
-   true
+   false
   ],
   [
    "tuft_2",
    397,
    636,
-   true
+   false
   ],
   [
    "tiny_white",
    230,
    429,
-   false
+   true
   ],
   [
    "tiny_white",
@@ -1539,7 +1542,7 @@
    "tuft_2",
    958,
    672,
-   true
+   false
   ],
   [
    "tuft_0",
@@ -1557,7 +1560,7 @@
    "tiny_white",
    481,
    542,
-   false
+   true
   ],
   [
    "tiny_white",
@@ -1569,18 +1572,12 @@
    "tiny_yellow",
    667,
    368,
-   true
+   false
   ],
   [
    "tuft_0",
    883,
    614,
-   true
-  ],
-  [
-   "tiny_yellow",
-   628,
-   656,
    true
   ],
   [
@@ -1593,13 +1590,13 @@
    "tiny_white",
    569,
    264,
-   false
+   true
   ],
   [
    "tiny_white",
    973,
    281,
-   false
+   true
   ],
   [
    "tuft_2",
@@ -1615,15 +1612,9 @@
   ],
   [
    "tiny_yellow",
-   628,
-   711,
-   true
-  ],
-  [
-   "tiny_yellow",
    321,
    602,
-   true
+   false
   ],
   [
    "tiny_yellow",
@@ -1635,7 +1626,7 @@
    "tuft_2",
    670,
    354,
-   true
+   false
   ],
   [
    "tuft_1",
@@ -1659,13 +1650,13 @@
    "tuft_0",
    792,
    292,
-   false
+   true
   ],
   [
    "tiny_white",
    224,
    415,
-   false
+   true
   ],
   [
    "tuft_0",
@@ -1683,7 +1674,7 @@
    "tuft_2",
    1003,
    611,
-   true
+   false
   ],
   [
    "clover",
@@ -1695,31 +1686,31 @@
    "tiny_white",
    797,
    256,
-   false
+   true
   ],
   [
    "tuft_1",
    1055,
    329,
-   false
+   true
   ],
   [
    "tiny_yellow",
    527,
    687,
-   false
+   true
   ],
   [
    "tiny_yellow",
    355,
    719,
-   true
+   false
   ],
   [
    "tuft_0",
    719,
    296,
-   true
+   false
   ],
   [
    "clover",
@@ -1743,7 +1734,7 @@
    "tuft_1",
    1070,
    308,
-   false
+   true
   ],
   [
    "clover",
@@ -1755,19 +1746,19 @@
    "tuft_1",
    699,
    651,
-   true
+   false
   ],
   [
    "tuft_2",
    160,
    377,
-   false
+   true
   ],
   [
    "tiny_yellow",
    477,
    695,
-   true
+   false
   ],
   [
    "clover",
@@ -1785,19 +1776,19 @@
    "tiny_yellow",
    321,
    424,
-   true
+   false
   ],
   [
    "tiny_white",
    322,
    662,
-   false
+   true
   ],
   [
    "tiny_yellow",
    1101,
    332,
-   true
+   false
   ],
   [
    "tiny_white",
@@ -1817,5 +1808,9 @@
    650,
    false
   ]
+ ],
+ "gate2": [
+  606,
+  660
  ]
 }

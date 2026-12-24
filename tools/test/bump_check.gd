@@ -1,5 +1,5 @@
 extends SceneTree
-## 把三块地方的每一件摆设，从八个方向各撞一遍；再从入口漫一遍水，看该去的地方是不是都还走得到。
+## 把每块地方的每一件摆设，从八个方向各撞一遍；再从入口漫一遍水，看该去的地方是不是都还走得到。
 ## 用法：godot --headless --path . --script res://tools/test/bump_check.gd -- --hour=12 --date=4-20 --snow=0
 var game: Node
 var bad := 0
@@ -30,7 +30,7 @@ func free_at(p: Vector2) -> bool:
 func _run() -> void:
 	current_scene = game
 	await _wait(3)
-	for id in ["moon_lake", "yard", "cottage"]:
+	for id in ["moon_lake", "yard", "cottage", "lane"]:
 		game.go_to(id, "")
 		await _wait(4)
 		game.dog.collision_layer = 0

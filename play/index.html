@@ -18,7 +18,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(orientatio
 <div id="cover"><h1>月见湖</h1><p>两个人，一只狗，一座湖边的小屋。种菜、钓鱼，或者什么也不做，去长椅上坐着。</p>
 <button id="go" disabled>正在取 0%</button><p id="how"></p></div>
 <script src="index.js"></script><script>
-const G={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5984416,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},b=document.getElementById('go'),c=document.getElementById('cover'),how=document.getElementById('how');
+const G={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":8061064,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},b=document.getElementById('go'),c=document.getElementById('cover'),how=document.getElementById('how');
 const total=Object.values(G.fileSizes||{}).reduce((a,x)=>a+x,0);
 G.onProgress=(n,t)=>{if(b.disabled&&/正在取/.test(b.textContent))b.textContent='正在取 '+Math.min(99,Math.round(100*n/(t||total)))+'%'};
 const e=new Engine(G);

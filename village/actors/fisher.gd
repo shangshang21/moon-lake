@@ -12,7 +12,8 @@ var _hold := 0.0
 
 
 func _ready() -> void:
-	sheet_name = "fisher"
+	if sheet_name == "hero":
+		sheet_name = "fisher"
 	super()
 	collision_layer = 4                    # 和狗同一层：人走过来会被挡住，不会穿过去
 	collision_mask = 1

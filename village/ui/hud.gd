@@ -12,6 +12,9 @@ var sky_tex: ImageTexture
 var _last_key := -1
 var day := 3
 var season := 0
+var _coins := -1
+var _where := ""
+var _jingle := 0.0                 # 铜板刚变过，再显示几秒
 
 
 func _ready() -> void:
@@ -27,6 +30,16 @@ func _process(delta: float) -> void:
 	# 坐下的时候钟盘慢慢淡出，把画面让给景色
 	var want := 0.0 if game.hero.seated else 1.0
 	modulate.a = move_toward(modulate.a, want, delta * 1.5)
+	if _coins != game.market.purse or _where != game.region_id:
+		if _coins >= 0 and _coins != game.market.purse:
+			_jingle = 3.0
+		_coins = game.market.purse
+		_where = game.region_id
+		queue_redraw()
+	if _jingle > 0.0:
+		_jingle -= delta
+		if _jingle <= 0.0:
+			queue_redraw()
 	var key := int(game.clock.hour * 6.0)        # 每 10 分钟重画一次
 	if key != _last_key:
 		_last_key = key
@@ -37,6 +50,7 @@ func _process(delta: float) -> void:
 func _redraw_sky(hour: float) -> void:
 	var img := Image.create(26, 26, false, Image.FORMAT_RGBA8)
 	var night: float = game.SKY.night_at(hour)
+	hour = game.SKY.sun_hour(hour)
 	var sky := Color("6a93ab")
 	if night > 0.85:
 		sky = Color("15253e")
@@ -102,3 +116,9 @@ func _draw() -> void:
 	draw_texture(tag_tex, day_at)
 	draw_texture_rect_region(season_tex, Rect2(day_at.x + 2, day_at.y + 2, 7, 7), Rect2(season * 7, 0, 7, 7))
 	_digits("%d" % game.clock.day, day_at + Vector2(12, 2))
+	if game.region_id == "lane" or _jingle > 0.0:              # 兜里的铜板：到了村口才掏出来看
+		var at := Vector2(tag_at.x - 29, 9)
+		draw_texture(tag_tex, at)
+		for r in [[Rect2(3, 1, 5, 9), "8a4f2a"], [Rect2(1, 3, 9, 5), "8a4f2a"], [Rect2(2, 2, 7, 7), "8a4f2a"], [Rect2(3, 2, 5, 7), "d9964a"], [Rect2(2, 3, 7, 5), "d9964a"], [Rect2(3, 2, 3, 1), "f4cf84"], [Rect2(2, 3, 1, 3), "f4cf84"], [Rect2(4, 4, 3, 3), "8a4f2a"], [Rect2(5, 5, 1, 1), "3a2422"]]:
+			draw_rect(Rect2(at + r[0].position, r[0].size), Color(r[1]))
+		_digits(str(game.market.purse), at + Vector2(12, 2))

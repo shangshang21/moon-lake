@@ -17,8 +17,23 @@ const KEYS := [
 ]
 
 
+## 上面那张表是按春秋天写的：六点出太阳，差一刻七点落。冬天白天短，夏天白天长，
+## 所以查表之前先把钟点换成"太阳走到哪儿了"。long 由 nature 按日子推。
+const NOON := 12.4
+const SPRING := 12.8
+
+static var long := SPRING
+
+
+static func sun_hour(hour: float) -> float:
+	var d := fposmod(hour - NOON + 12.0, 24.0) - 12.0
+	var half := long / 2.0
+	var out := absf(d) * SPRING / long if absf(d) <= half else 12.0 - (12.0 - absf(d)) * (24.0 - SPRING) / (24.0 - long)
+	return fposmod(NOON + signf(d) * out, 24.0)
+
+
 static func color_at(hour: float) -> Color:
-	var h := fposmod(hour, 24.0)
+	var h := sun_hour(hour)
 	for i in range(KEYS.size() - 1):
 		var a: Array = KEYS[i]
 		var b: Array = KEYS[i + 1]
@@ -29,7 +44,7 @@ static func color_at(hour: float) -> Color:
 
 ## 0 = 白天，1 = 深夜。灯、萤火、月光都看它。
 static func night_at(hour: float) -> float:
-	var h := fposmod(hour, 24.0)
+	var h := sun_hour(hour)
 	if h >= 12.0:
 		return smoothstep(18.2, 20.2, h)
 	return 1.0 - smoothstep(4.6, 6.2, h)
@@ -37,5 +52,5 @@ static func night_at(hour: float) -> float:
 
 ## 0 = 不是黄昏，1 = 晚霞最浓。水面和薄雾看它变色。
 static func dusk_at(hour: float) -> float:
-	var h := fposmod(hour, 24.0)
+	var h := sun_hour(hour)
 	return maxf(smoothstep(16.4, 18.2, h) * (1.0 - smoothstep(19.6, 20.6, h)), smoothstep(4.8, 5.8, h) * (1.0 - smoothstep(6.6, 8.0, h)))

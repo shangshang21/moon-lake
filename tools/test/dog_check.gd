@@ -1,5 +1,5 @@
 extends SceneTree
-## 让人在三块地方乱走几分钟，看狗会不会丢、会不会挡路、会不会卡进东西里，都干了些什么。
+## 让人在每块地方乱走几分钟，看狗会不会丢、会不会挡路、会不会卡进东西里，都干了些什么。
 ## 用法：godot --headless --fixed-fps 60 --path . --script res://tools/test/dog_check.gd -- --hour=12 --date=4-20 --snow=0
 var game: Node
 
@@ -14,7 +14,7 @@ func _run() -> void:
 	current_scene = game
 	seed(int(game.qa.get("seed", 1)))
 	var bad := 0
-	for id in ["moon_lake", "yard", "cottage", "yard", "moon_lake"]:
+	for id in ["moon_lake", "yard", "cottage", "yard", "lane", "moon_lake"]:
 		game.travel(id, "yard" if id != "yard" else ("lake" if game.region_id == "moon_lake" else "cottage"))
 		await create_timer(0.4).timeout
 		var did := {}

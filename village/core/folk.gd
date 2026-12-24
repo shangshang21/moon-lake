@@ -9,6 +9,8 @@ extends Node
 ##   rack   门口钉子上挂着的鱼（1 小 … 4 大）。中午吃一条，晚上吃一条，剩下的第二天一早拿去换东西
 ##   warmth 他跟你熟到什么份上 0..1，只看得见它的后果：挂来的鱼从小变大
 ##   gift   挂在你家门上的那条，0 是没有
+##   sold   中午拿去村口小馆子换铜板的几条。打得多才去，在那儿吃完饭再回来；馆子的账在 core/market.gd
+##   jar    他门口多出来的一个坛子：连着空手，老板娘傍晚送来的。下回去卖鱼才还
 ## 测试：--fisher=mend|fish|hang|look|gift|late 直接看某一刻
 
 const SPOTS := [Vector2(872, 214), Vector2(760, 152), Vector2(604, 176), Vector2(930, 128), Vector2(430, 262), Vector2(764, 318)]
@@ -30,6 +32,9 @@ var warmth := 0.0
 var met := -9                      # 上次搭话是哪天
 var gift := 0
 var last_gift := -9
+var sold := 0                      # 今天卖了几条
+var delivered := -1                # 哪天的鱼已经送到了
+var jar := false
 var asked := 0                     # 这一回问了他几句
 var poor := 0                      # 连着几天空手
 var yours := 0.0                   # 你最近钓走多少，慢慢淡忘
@@ -73,7 +78,11 @@ func _close() -> void:
 	if holes > 0.55:
 		holes = 0.1                                    # 下午补的
 	rack = _left(23.0)
+	_deliver()
+	if troubled == "poor":
+		jar = true
 	poor = 0 if not catch_today.is_empty() else poor + 1
+	sold = 0
 	out = false                                        # 新的一天，天还没亮，船都在码头
 	catch_today = []
 	stock = clampf(stock + 0.16 * (1.0 - stock), 0.05, 1.0)
@@ -113,6 +122,7 @@ func _decide() -> void:
 			catch_today.append(clampi(int(round(r.randfn(1.9 + stock * 0.7, 0.8))), 1, 4))
 		back = lerpf(11.2, 8.8, clampf(luck, 0.0, 1.0)) + r.randf_range(-0.3, 0.3)
 		stock = maxf(0.05, stock - 0.022 * catch_today.size())
+	sold = maxi(0, catch_today.size() - keep()) if catch_today.size() >= 3 else 0
 	troubled = "poor" if poor >= 2 else ("missing" if warmth > 0.3 and met >= 0 and day - met >= 4 else "")
 	late = troubled != ""
 
@@ -124,8 +134,33 @@ func _watch_sky() -> void:
 	var h: float = game.clock.hour
 	if decided < day and h >= 4.2:
 		_decide()
+	if sold > 0 and h > lunch() + 0.4:
+		_deliver()
+	if troubled == "poor" and h > 19.0:
+		jar = true                                     # 天擦黑，有人往他门口搁了个坛子
 	if out and h > leave and h < back and (game.nature.wind > 0.72 or game.nature.drops > 0.85):
 		back = minf(back, h + 0.05)
+
+
+## 自己留几条：晚上一条；快该给你家挂一条的日子，多留一条。
+func keep() -> int:
+	return 2 if gift == 0 and day + 1 - last_gift >= int(lerpf(6.0, 3.0, warmth)) else 1
+
+
+func _deliver() -> void:
+	if sold > 0 and delivered < day and game.market:
+		delivered = day
+		jar = false                                    # 坛子顺手还了
+		game.market.fish_in(sold)
+
+
+## 几点动身去馆子，几点吃完往回走。
+func lunch() -> float:
+	return maxf(11.7, back + (_leg(spots[1], DOCK) if spots.size() > 1 else 0.0) + 0.36)
+
+
+func leaves() -> float:
+	return lunch() + 1.25
 
 
 # --- 这会儿他在干什么 -----------------------------------------------------------
@@ -134,11 +169,11 @@ func _leg(a: Vector2, b: Vector2) -> float:
 	return a.distance_to(b) / ROW
 
 
-## sleep 睡着 / inside 在屋里 / board 往船上走 / row 划船 / fish 在船上 / hang 往钉子上挂鱼 / mend 坐门口补网 / look 站在小码头上看水
+## sleep 睡着 / inside 在屋里 / board 往船上走 / row 划船 / fish 在船上 / hang 往钉子上挂鱼 / mend 坐门口补网 / look 站在小码头上看水 / shop 去村口的馆子
 func doing(h: float) -> String:
 	if game.qa.has("fisher"):
 		var k := String(game.qa["fisher"])
-		if k in ["mend", "fish", "hang", "look", "row", "inside"]:
+		if k in ["mend", "fish", "hang", "look", "row", "inside", "shop"]:
 			return k
 	var wet: bool = game.nature.drops > 0.12 or game.nature.flakes > 0.5 or game.nature.wind > 0.8
 	if h < 4.1 or h >= 23.0:
@@ -150,6 +185,8 @@ func doing(h: float) -> String:
 			return String(boat(h)["do"])
 		if h < back + _leg(spots[1], DOCK) + 0.35:
 			return "hang"
+		if sold > 0 and h >= lunch() and h < leaves() + 0.45:
+			return "shop"
 		if h < 11.5:
 			return "inside" if wet else "mend"
 		if h > 14.8 and h < 16.8 and holes > 0.55:
@@ -193,11 +230,14 @@ func hanging(h: float) -> Array:
 	return _left(h).slice(-3)
 
 
-## 今天打的鱼，到这个钟点还剩哪几条：中午吃一条，晚上吃一条，先吃小的。
+## 今天打的鱼，到这个钟点还剩哪几条：打得多，中午拿去卖，只留小的；打得少，中午自己吃一条。晚上再吃一条。
 func _left(h: float) -> Array:
 	var left := catch_today.duplicate()
 	left.sort()
-	if h > 11.4 and not left.is_empty():
+	if sold > 0:
+		if h > lunch() - 0.05:
+			left = left.slice(0, keep())
+	elif h > 11.4 and not left.is_empty():
 		left.pop_front()
 	if h > 17.2 and not left.is_empty():
 		left.pop_front()
@@ -227,6 +267,10 @@ func say(h: float) -> String:
 		lines = ["桥没坏吧。", "没坏就行。"]
 	elif day == last_gift:
 		lines = ["拿错了。", "挂错门了，有什么好问的。"]
+	elif jar:
+		lines = ["坛子？她自己忘这儿的。", "汤是咸了点。喝完了。"]
+	elif d == "shop":
+		lines = ["吃饭。", "她家的面，还行。"] if sold < 4 else ["鱼多，占地方。", "放她那儿，省得我看着。"]
 	elif yours > 5.0:
 		lines = ["湖里的鱼，认得你了。", "让它们长长。"]
 	elif d == "mend" and not out:
@@ -272,7 +316,7 @@ func take_gift() -> int:
 
 
 func save() -> Dictionary:
-	return {"day": day, "out": out, "why": why, "leave": leave, "back": back, "spots": spots.map(func(p): return [p.x, p.y]), "catch": catch_today, "stock": stock, "holes": holes, "rack": rack, "warmth": warmth, "met": met, "gift": gift, "last_gift": last_gift, "poor": poor, "yours": yours, "late": late, "decided": decided, "troubled": troubled}
+	return {"day": day, "out": out, "why": why, "leave": leave, "back": back, "spots": spots.map(func(p): return [p.x, p.y]), "catch": catch_today, "stock": stock, "holes": holes, "rack": rack, "warmth": warmth, "met": met, "gift": gift, "last_gift": last_gift, "poor": poor, "yours": yours, "late": late, "sold": sold, "delivered": delivered, "jar": jar, "decided": decided, "troubled": troubled}
 
 
 func restore(d: Dictionary) -> void:
@@ -285,4 +329,5 @@ func restore(d: Dictionary) -> void:
 	rack = (d["rack"] as Array).map(func(v): return int(v))
 	stock = float(d["stock"]); holes = float(d["holes"]); warmth = float(d["warmth"]); met = int(d["met"]); gift = int(d["gift"])
 	last_gift = int(d["last_gift"]); poor = int(d["poor"]); yours = float(d["yours"]); late = bool(d["late"]); decided = int(d["decided"]); troubled = String(d["troubled"])
+	sold = int(d.get("sold", 0)); delivered = int(d.get("delivered", -1)); jar = bool(d.get("jar", false))
 	_catch_up()

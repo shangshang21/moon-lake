@@ -14,16 +14,19 @@ const SAVE := preload("res://village/core/save.gd")
 const WEATHER := preload("res://village/core/weather.gd")
 const NATURE := preload("res://village/core/nature.gd")
 const FOLK := preload("res://village/core/folk.gd")
+const MARKET := preload("res://village/core/market.gd")
 const TOUCH := preload("res://village/ui/touch.gd")
 const REGIONS := {
 	"moon_lake": "res://village/regions/moon_lake/moon_lake.gd",
 	"yard": "res://village/regions/yard/yard.gd",
 	"cottage": "res://village/regions/cottage/cottage.gd",
+	"lane": "res://village/regions/lane/lane.gd",
 }
 
 var clock: Node
 var nature: Node
 var folk: Node
+var market: Node                 # 村口小馆子的账
 var hero: CharacterBody2D
 var journal: Control
 var farm: Node
@@ -73,6 +76,10 @@ func _ready() -> void:
 	farm.name = "Farm"
 	add_child(farm)
 	clock.day_changed.connect(func(_d): farm.new_day())
+	market = MARKET.new()
+	market.name = "Market"
+	add_child(market)
+	market.setup(self)
 	world = Node2D.new()
 	world.name = "World"
 	add_child(world)
@@ -280,10 +287,16 @@ func _parse_url() -> void:
 			continue
 		qa[key] = v
 		qa["music"] = true
-	if String(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('at')||''", true))) == "fisher":      # 直接站到湖对岸
-		qa["pos"] = "1184,226"
-		qa["face"] = "1"
-		qa["music"] = true
+	match String(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('at')||''", true))):
+		"fisher":                                  # 直接站到湖对岸
+			qa["pos"] = "1184,226"
+			qa["face"] = "1"
+			qa["music"] = true
+		"shop":                                    # 直接站到村口的馆子跟前
+			qa["region"] = "lane"
+			qa["pos"] = "664,430"
+			qa["face"] = "1"
+			qa["music"] = true
 	if String(qa.get("sky", "")) in ["rain", "storm"] and not qa.has("date"):
 		qa["date"] = "4-20"
 		qa["snow"] = "0"
@@ -365,6 +378,8 @@ func set_ambience(levels: Dictionary) -> void:
 ## 按 M 开关。带测试参数时默认不放（--music 可以打开）。
 var _music: AudioStreamPlayer
 var _music_wait := 6.0
+var _radio := false                      # 现在放的是不是馆子那首
+var _fading := 0.0
 var music_on := true
 
 
@@ -376,13 +391,29 @@ func _music_tick(delta: float) -> void:
 		_music.volume_db = -9.0
 		add_child(_music)
 		_music.finished.connect(func(): _music_wait = randf_range(35.0, 80.0))
+	var shop: bool = region_id == "lane" and market.open(clock.hour)      # 馆子里开着收音机，换那一首
+	if _music.playing and shop != _radio and _fading <= 0.0:
+		_fading = 1.4
+	if _fading > 0.0:
+		_fading -= delta
+		_music.volume_db -= delta * 26.0
+		if _fading <= 0.0:
+			_music.stop()
+			_music_wait = 0.6 if shop else 14.0
+	elif _radio and region_id == "lane":                                  # 离窗口越远，声音越小
+		var far: float = clampf(hero.position.distance_to(region.counter()) / 520.0, 0.0, 1.0)
+		_music.volume_db = lerpf(_music.volume_db, lerpf(-12.0, -23.0, far), minf(1.0, delta * 3.0))
 	if _music.playing:
 		return
+	if shop and not _radio:
+		_music_wait = minf(_music_wait, 1.2)
 	_music_wait -= delta
 	if _music_wait > 0.0:
 		return
 	_music_wait = 9999.0
-	_music.stream = load("res://village/audio/%s.wav" % ("bgm_night" if is_night() else "bgm_day"))
+	_radio = shop
+	_music.volume_db = -14.0 if shop else -9.0
+	_music.stream = load("res://village/audio/bgm_shop.ogg") if shop else load("res://village/audio/%s.wav" % ("bgm_night" if is_night() else "bgm_day"))
 	_music.play()
 	if qa.has("sfxlog"):
 		print("MUSIC ", _music.stream.resource_path, " ", _music.stream.get_length())

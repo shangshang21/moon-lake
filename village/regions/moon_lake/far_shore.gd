@@ -17,6 +17,7 @@ const STOOL := Vector2(1222, 186)
 const PEGS := Vector2(1190, 172)
 const BOARD := Vector2(1030, 184)
 const LOOK := Vector2(1012, 184)
+const EAST := Vector2(1258, 388)                # 去村口的路口
 const CELL := Vector2i(144, 84)                  # 船的图：一格多大，水线中点在 (72, 64)
 
 var region: Node2D
@@ -34,6 +35,7 @@ var stool: Sprite2D
 var net_bare: Sprite2D
 var fish: Array[Sprite2D] = []
 var glint: Node2D
+var jar: Sprite2D                          # 别人搁在他门口的坛子
 var now := ""
 var door := Vector2(1154, 168)
 var _t := 0.0
@@ -76,6 +78,8 @@ func build(r: Node2D) -> void:
 		f.visible = false
 		add_child(f)
 		fish.append(f)
+	jar = _plain("jar", Vector2(door.x + 22, HUT.y + 6))
+	jar.visible = false
 	net = r.place("net_rack", RACK)
 	net_bare = r.place("net_rack_bare", RACK)
 	r.place("crate_rope", Vector2(1110, 176))
@@ -147,7 +151,10 @@ func _build_boat() -> void:
 
 
 func _fire() -> float:
-	return HEARTH.level("hut", game.clock.hour, game.clock.day, game.nature.temp)
+	var h: float = game.clock.hour
+	if game.folk.sold > 0 and h > 11.0 and h < 13.6:                       # 今天在外头吃，家里不开火
+		return HEARTH.level("hut", 14.5, game.clock.day, game.nature.temp)
+	return HEARTH.level("hut", h, game.clock.day, game.nature.temp)
 
 
 func ready_shadows() -> void:
@@ -253,6 +260,8 @@ func _hang(h: float) -> void:
 			fish[k].texture = t
 			fish[k].offset = Vector2(-floorf(t.get_width() / 2.0), 0)
 	stool.visible = not man.mending
+	if jar:
+		jar.visible = game.folk.jar
 	var away: bool = game.folk.boat(h)["do"] != ""
 	if net and net_bare:
 		net.visible = not away and now != "mend"
@@ -267,6 +276,7 @@ func _spot(what: String) -> Vector2:
 		"look": return LOOK
 		"hang": return PEGS
 		"board": return BOARD
+		"shop": return EAST
 	return door
 
 
@@ -287,9 +297,9 @@ func _live(delta: float, h: float) -> void:
 			man.auto_path.clear()
 		else:
 			if not man.visible:
-				if want in ["inside", "sleep"]:
+				if want in ["inside", "sleep"] and was != "shop":
 					return
-				man.position = BOARD if was in ["row", "fish"] else door
+				man.position = BOARD if was in ["row", "fish"] else (EAST if was == "shop" else door)
 				man.visible = true
 			_go()
 		return
@@ -324,7 +334,7 @@ func _settle() -> void:
 			man.facing = man.Facing.UP
 		"board":
 			man.facing = man.Facing.LEFT
-		"inside", "sleep":
+		"inside", "sleep", "shop":
 			man.visible = false
 			man.collision_layer = 0
 

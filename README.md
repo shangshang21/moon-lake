@@ -6,19 +6,20 @@
 
 https://shangshang21.github.io/moon-lake/play/
 
-第一次打开要取约 15 MB，之后会快一些。
+第一次打开要取约 16 MB，之后会快一些。
 
 ## 速览
 
 | | |
 |---|---|
-| 是什么 | 一座湖边小村：两个人，一只狗，湖对岸一个渔夫，一座小屋，一片菜地，一条栈桥 |
-| 能做什么 | 种菜，钓鱼，翻手账，睡到天亮；或者什么也不做，去长椅上坐着 |
+| 是什么 | 一座湖边小村：两个人，一只狗，湖对岸一个渔夫，村口一家小馆子，一座小屋，一片菜地，一条栈桥 |
+| 能做什么 | 种菜，钓鱼，把菜卖给馆子，坐下吃碗面，翻手账，睡到天亮；或者什么也不做，去长椅上坐着 |
 | 画面 | 真像素，一格就是一格。人、树、家具由图像模型起稿，脚本还原到格子上，再拼成地图 |
 | 天气 | 晴、多云、雾、刮风、雨、暴雨、小雪、大雪，自己换；下过的留得下，晒过的会化 |
 | 冬天 | 平安夜到新年头三天一定下雪，冬天别的日子碰运气 |
+| 昼夜 | 冬天五点出头太阳就落，夏天快八点还有晚霞 |
 | 光 | 夜色、灯笼、炉火、月光、薄雾、水面，都是实时算的 |
-| 声音 | 两首小曲和所有音效都由代码合成 |
+| 声音 | 三首原创小曲。湖边和屋里的两首、所有音效由代码合成；馆子那首用真乐器的录音弹的 |
 | 引擎 | Godot 4.7.2 |
 
 ## 几个画面
@@ -52,6 +53,34 @@ https://shangshang21.github.io/moon-lake/play/
 直接去他家门口，刮风的早上：
 
 https://shangshang21.github.io/moon-lake/play/?at=fisher&sky=windy&date=4-22&hour=9.8
+
+## 村口有家小馆子
+
+![下雨的晚上，馆子亮着灯，两个人坐在棚子底下吃面，猫和狗也在躲雨](docs/eatery-rain.png)
+
+从小院的南门出去，或者沿湖一直往东走，就到村口。一位老板娘，一只猫，两张桌子。
+
+| | |
+|---|---|
+| ![中午，两个人在吃面，渔夫坐在旁边那桌](docs/eatery-noon.png) | ![早上九点半，黑板上写好了今天的菜](docs/eatery-board.png) |
+| ![雪夜，灯照在雪上](docs/eatery-snow.png) | |
+
+- 早上九点，老板娘看厨房里有什么，再把今天的菜写上黑板。没有鱼，就没有鱼汤
+- 鱼是湖对岸那位渔夫送来的，他卖了鱼，坐下吃碗面再走。刮大风他没出船，那天黑板上就写“看天”
+- 菜可以是你种的。提着篮子站到窗口按 E，她按市价收；同一样送多了，价钱会往下掉
+- 手里有几文钱，就能坐下点一碗。钱不够也能吃，记在墙上
+- 她攒够了钱会添东西。添什么、什么时候添，看这村子的生意
+- 猫有它自己的打算
+
+三家的钱和货是连着的：渔夫的鱼、你的菜、馆子的锅，谁那头断了，另外两家都看得出来。账本在 [`village/core/market.gd`](village/core/market.gd)，`tools/test/market_check.gd` 会一口气算四十天，查有没有凭空多出来的钱。
+
+直接去村口，四月的中午：
+
+https://shangshang21.github.io/moon-lake/play/?at=shop&date=4-22&hour=11.6
+
+下雨的晚上：
+
+https://shangshang21.github.io/moon-lake/play/?at=shop&sky=rain&hour=19.8
 
 ## 它自己在过日子
 
@@ -136,6 +165,7 @@ python -m pip install pillow numpy scipy
 python tools/art/lake.py
 python tools/art/home.py
 python tools/art/actors.py
+python tools/art/lane.py
 python tools/art/snow.py
 python tools/art/nature.py
 python tools/audio/sfx.py
@@ -147,7 +177,7 @@ python tools/audio/bgm.py
 | [village](village) | 游戏本体 |
 | [tools/art](tools/art) | 切图、对齐格子、拼地图的脚本，原稿在 sheets 里 |
 | [tools/pixel](tools/pixel) | 上一版的画图脚本；湖的形状和界面小图还用它 |
-| [tools/audio](tools/audio) | 合成音乐和音效的脚本 |
+| [tools/audio](tools/audio) | 合成音乐和音效的脚本，馆子那首曲子的谱子和[乐器来源](tools/audio/README.md) |
 | [play](play) | 导出好的网页版 |
 
-尚尚定方向和验收，Claude 写代码、做光影、拼地图、配乐，GPT 画人物和摆设的原稿，湖对岸的渔夫、屋子和船是 Gemini 起的稿。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。
+尚尚定方向和验收，Claude 写代码、做光影、拼地图、配乐，GPT 画人物、摆设和村口馆子的原稿，湖对岸的渔夫、屋子和船是 Gemini 起的稿。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。

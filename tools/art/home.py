@@ -20,7 +20,7 @@ def sheet_tiles(name,n=128):
     return o
 WARM=lambda d:np.array([1,.90-.22*d,.56-.30*d])
 # ---------------------------------------------------------------- 院子
-GARDEN=(720,390,1040,556);PATHS=[[(520,-10),(522,120),(516,260),(526,372),(480,414),(410,412),(357,372)],[(530,384),(590,420),(650,440),(704,452)],[(520,316),(570,322),(622,318)]]
+GARDEN=(720,390,1040,556);PATHS=[[(520,-10),(522,120),(516,260),(526,372),(480,414),(410,412),(357,372)],[(530,384),(590,420),(650,440),(704,452)],[(520,316),(570,322),(622,318)],[(598,424),(622,486),(628,560),(633,640),(633,740)]]
 def yard():
     h=take('house',0,0,Y/'cottage.png',4.52,colors=48,tame=True);a=np.asarray(h).astype(int);hh,hw=a.shape[:2]
     lit=np.zeros_like(a).astype(np.uint8);r,g,b=a[...,0],a[...,1],a[...,2]
@@ -67,17 +67,17 @@ def yard():
     for x,y in [(30,150),(96,112),(168,140),(392,118),(300,96),(452,132),(606,128),(690,140),(764,112),(846,138),(930,120),(1004,142),(1240,150),(1180,120),(820,196),(250,196)]: shadow(x+6,y-1,44,12)
     Image.fromarray(np.dstack([out.clip(0,255),np.full((H,W),255)]).astype(np.uint8)).save(Y/'ground.png')
     lay=json.loads((R/'yard/layout.json').read_text());lay.update(door=[357,358],woodpile=[168,358],barrel=[480,356],pots=[[322,366],[393,366]],flowerbush=[],bushes=[],scarecrow=[1066,470],sign=[572,160],pumpkins=[1010,582],hydrangea=[[232,366],[440,366]])
-    lay['entries'].update(default=[357,392,0],cottage=[357,392,0]);lay['rocks']=[[604,466,'rock_mid'],[420,566,'rock_big'],[980,622,'stone_0'],[196,424,'stone_2'],[690,600,'rock_round'],[880,172,'stone_1']]
+    lay['entries'].update(default=[357,392,0],cottage=[357,392,0]);lay['rocks']=[[548,472,'rock_mid'],[420,566,'rock_big'],[980,622,'stone_0'],[196,424,'stone_2'],[690,600,'rock_round'],[880,172,'stone_1']]
     lay['garden']=list(GARDEN)
     size={p.stem:Image.open(p).width for p in lake.OUT.glob('*.png')};Q=[];rng=random.Random(5);dp=nd.distance_transform_edt(~dirt)
-    keep=[(330,280,150,90),(656,290,46,26),(574,206,26,20),(250,515,84,26),(1074,266,70,18),(880,470,176,96),(176,350,44,20),(480,350,24,20),(1010,580,30,14),(420,562,40,14),(604,462,30,12),(204,530,30,12)]
+    keep=[(330,280,150,90),(656,290,46,26),(574,206,26,20),(250,515,84,26),(1074,266,70,18),(880,470,176,96),(176,350,44,20),(480,350,24,20),(1010,580,30,14),(420,562,40,14),(548,468,30,12),(204,530,30,12)]
     def add(n,x,y,force=False):
         x,y=int(x),int(y);q=size[n]
         if not force:
             if not(150<x<1130 and 176<y<H+4): return
             if dp[min(H-1,y),x]<max(9,q*.55) or any(abs(x-a)<b+q*.5 and abs(y-c)<d for a,c,b,d in keep) or any(math.hypot(x-a,(y-b)*1.7)<q*.62+w*.62 for _,a,b,w in Q): return
         Q.append((n,x,y,q))
-    for n,x,y in [('tree_blossom',250,196),('tree_small',820,196),('oak',1180,716),('fern_0',1000,300),('fern_1',1140,310),('log',900,240),('mush_red',958,246),('hydrangea',690,206),('hydrangea',470,206),('hydrangea',560,620),('lupin',606,612),('daisy',520,628),('stump',1096,600)]: add(n,x,y,True)
+    for n,x,y in [('tree_blossom',250,196),('tree_small',820,196),('oak',1180,716),('fern_0',1000,300),('fern_1',1140,310),('log',900,240),('mush_red',958,246),('hydrangea',690,206),('hydrangea',470,206),('hydrangea',560,620),('lupin',582,604),('daisy',520,628),('stump',1096,600)]: add(n,x,y,True)
     for x,y,n in [(30,150,'tree_small'),(96,112,'tree_blossom'),(168,140,'tree_small'),(392,118,'tree_small'),(300,96,'tree_small'),(452,132,'tree_blossom'),(606,128,'tree_small'),(690,140,'tree_small'),(764,112,'tree_blossom'),(846,138,'tree_small'),(930,120,'tree_small'),(1004,142,'tree_small'),(1240,150,'tree_small'),(1180,120,'tree_blossom')]: add(n,x,y,True)
     pal=['daisy','primrose','buttercup','lupin','forget','fern_0','tallgrass']
     for cx,cy,q in lay['flower_beds']+[[760,260,50],[640,560,40],[1100,420,40],[400,640,60],[190,620,50],[840,650,70]]:
