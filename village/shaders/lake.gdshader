@@ -1,111 +1,91 @@
 shader_type canvas_item;
+render_mode unshaded;
 
-// 月见湖水面（受光照，夜色由 CanvasModulate 统一压暗）。
-// field：A=是否有水，R=离岸距离×3，G=流速，B=流向（0..255 对应 0..2π）。
-// 输出的每个颜色都是月见调色板里的 water 色阶，不做半透明混合。
-// 动画都按 12 帧/秒取整，像手绘像素动画一样一格一格地动。
+// 湖面。field：A=有水，R=离岸距离×3，G=流速，B=流向。
+// 白天、傍晚、夜里各有一套颜色，按时间混合；月亮的倒影、碎光、星星都在这里画。
+// 动作按 10 帧/秒取整，像手画的一格一格。
 
 uniform sampler2D field : filter_nearest, repeat_disable;
-uniform vec2 art_size = vec2(640.0, 360.0);
+uniform vec2 art_size = vec2(1280.0, 720.0);
+uniform float night = 1.0;
+uniform float dusk = 0.0;
+uniform float moon = 1.0;          // 月光强弱
+uniform vec2 moon_at = vec2(772.0, 120.0);
 
-const vec3 W0 = vec3(0.063, 0.106, 0.180); // 101b2e
-const vec3 W1 = vec3(0.082, 0.145, 0.243); // 15253e
-const vec3 W2 = vec3(0.110, 0.196, 0.314); // 1c3250
-const vec3 W3 = vec3(0.145, 0.263, 0.392); // 254364
-const vec3 W4 = vec3(0.200, 0.349, 0.482); // 33597b
-const vec3 W5 = vec3(0.290, 0.451, 0.576); // 4a7393
-const vec3 W6 = vec3(0.416, 0.576, 0.671); // 6a93ab
-const vec3 W7 = vec3(0.616, 0.741, 0.769); // 9dbdc4
-const vec3 W8 = vec3(0.843, 0.902, 0.863); // d7e6dc
-
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
+float vn(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
-
-float bayer4(vec2 p) {
-	int i = int(mod(p.x, 4.0)) + int(mod(p.y, 4.0)) * 4;
-	float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	return (m[i] + 0.5) / 16.0;
-}
-
-vec4 cell(vec2 p) {
-	return texture(field, (p + 0.5) / art_size);
-}
-
-vec3 ramp(int i) {
-	if (i <= 0) return W0;
-	if (i == 1) return W1;
-	if (i == 2) return W2;
-	if (i == 3) return W3;
-	if (i == 4) return W4;
-	if (i == 5) return W5;
-	if (i == 6) return W6;
-	if (i == 7) return W7;
-	return W8;
-}
+vec4 cell(vec2 p) { return texture(field, (p + 0.5) / art_size); }
+vec3 pick(vec3 d, vec3 u, vec3 n) { return mix(mix(d, u, dusk), n, night); }
 
 void fragment() {
 	vec2 px = floor(UV * art_size);
 	vec4 f = cell(px);
-	if (f.a < 0.5) {
-		discard;
-	}
-	float t = floor(TIME * 12.0) / 12.0;
-	float depth = f.r * 255.0 / 3.0;           // 离岸像素数
-	float speed = f.g;
-	float b = bayer4(px);
-
-	// 深度分层：岸边浅、湖心深，交界用有序抖动错开一两个像素。
-	float d = depth + (hash(floor(px / vec2(3.0, 2.0)) + 17.0) - 0.5) * 3.0;
-	int idx = d < 3.0 ? 6 : (d < 7.0 ? 5 : (d < 15.0 ? 4 : (d < 52.0 ? 3 : 2)));
-
-	// 远处的水面映着天光，比近岸亮一点；水草在浅水里压出暗影。
-	float far = 1.0 - clamp(UV.y * art_size.y / 470.0, 0.0, 1.0);
-	if (far > 0.55 + (hash(floor(px / vec2(4.0, 2.0)) + 3.0) - 0.5) * 0.12 && idx <= 3) {
-		idx += 1;
-	}
-	if (speed < 0.02 && f.b > 0.02) {
-		float sway = floor(sin(TIME * 0.9 + px.y * 0.3) * 1.2);
-		vec4 g = cell(px + vec2(sway, 0.0));
-		if (g.b > 0.02 && g.g < 0.02 && hash(px * 0.5 + 9.0) < 0.35 + f.b * 0.8) {
-			idx = max(idx - 1, 2);
-		}
-	}
-	if (speed > 0.02) {
-		// 溪水：顺着流向拉长的条纹。
+	if (f.a < 0.5) discard;
+	float t = floor(TIME * 10.0) / 10.0;
+	float depth = f.r * 255.0 / 3.0;
+	vec3 deep = pick(vec3(0.165, 0.420, 0.640), vec3(0.360, 0.330, 0.640), vec3(0.108, 0.088, 0.420));
+	vec3 mid = pick(vec3(0.215, 0.520, 0.710), vec3(0.530, 0.420, 0.700), vec3(0.136, 0.116, 0.490));
+	vec3 shal = pick(vec3(0.320, 0.660, 0.760), vec3(0.780, 0.540, 0.700), vec3(0.200, 0.190, 0.590));
+	vec3 edge = pick(vec3(0.480, 0.790, 0.810), vec3(0.930, 0.680, 0.680), vec3(0.300, 0.300, 0.680));
+	vec3 lite = pick(vec3(0.640, 0.880, 0.900), vec3(1.000, 0.800, 0.700), vec3(0.440, 0.410, 0.860));
+	vec3 col;
+	if (f.g > 0.02) {
+		// 溪水：顺着流向的长条
 		float ang = f.b * 6.2831853;
-		vec2 dir = vec2(cos(ang), sin(ang));
-		vec2 side = vec2(-dir.y, dir.x);
-		float along = dot(px, dir) - t * (20.0 + speed * 50.0);
-		float across = floor(dot(px, side) * 0.5);
-		float h = hash(vec2(floor(along / 5.0), across));
-		idx = h > 0.72 ? 7 : (h > 0.4 ? 6 : 5);
-		if (speed > 0.95) {
-			idx = hash(px + floor(TIME * 12.0)) > 0.35 ? 8 : 7; // 落差处翻白
-		}
+		vec2 dir = vec2(cos(ang), sin(ang)), side = vec2(-dir.y, dir.x);
+		float across = floor(dot(px, side) * 0.5), along = dot(px, dir) - t * (22.0 + f.g * 46.0);
+		float h = vn(vec2(along / 9.0, across * 1.7));
+		col = h > 0.74 ? lite : (h > 0.52 ? edge : (h > 0.28 ? shal : mid));
+		if (f.g > 0.95) col = vn(px * 0.45 + vec2(-t * 6.0, t * 3.0)) > 0.42 ? mix(lite, vec3(0.95, 0.97, 1.0), 0.6) : lite;
 	} else {
-		// 静水：一行行短横纹，慢慢左右漂，偶尔闪一下。
-		float row = px.y;
-		float drift = t * (1.5 + hash(vec2(row, 3.0)) * 2.5) * (hash(vec2(row, 9.0)) > 0.5 ? 1.0 : -1.0);
-		float seg = floor((px.x + drift) / 7.0);
-		float h = hash(vec2(seg, row));
-		float life = sin(TIME * (0.6 + hash(vec2(seg, row + 1.0)) * 1.2) + h * 40.0);
-		if (h > 0.86 && life > 0.1 && mod(row, 3.0) == 0.0) {
-			idx += depth > 9.0 ? 2 : 1;
+		float w = (vn(px / vec2(34.0, 17.0) + vec2(t * 0.05, 0.0)) - 0.5) * 20.0 + (vn(px / vec2(9.0, 4.0)) - 0.5) * 5.0;
+		float d = depth + w;
+		col = depth < 2.0 ? edge : (d < 11.0 ? shal : (d < 52.0 ? mid : deep));
+		// 白天的云影、夜里的天光：大片、很淡、慢慢漂
+		float sky = vn(px / vec2(120.0, 46.0) + vec2(t * 0.02, 3.0)) * 0.65 + vn(px / vec2(50.0, 16.0) + vec2(t * 0.035, 9.0)) * 0.35;
+		if (depth > 12.0 && sky > 0.60) col = mix(col, lite, 0.14 + 0.05 * (1.0 - night));
+		// 水纹：细长的横线，疏疏几条，会慢慢出现再消失
+		float row = floor(px.y / 4.0), yy = mod(px.y, 4.0), rh = hash(vec2(row, 5.0));
+		if (yy == floor(rh * 4.0)) {
+			float x = px.x + t * (rh > 0.5 ? 2.2 : -1.8) + rh * 311.0, seg = floor(x / 38.0), h = hash(vec2(seg, row)), lx = mod(x, 38.0);
+			float life = sin(t * (0.35 + h * 0.5) + h * 40.0), len = 5.0 + 20.0 * fract(h * 17.0) * max(life, 0.0);
+			if (h > 0.66 && life > 0.0 && lx < len && depth > 5.0) col = mix(col, lite, life > 0.5 ? 0.62 : 0.34);
+		}
+		// 轻轻拍岸的一道水线
+		float lap = 3.6 + 1.5 * sin(t * 0.9 + vn(px / 40.0) * 9.0);
+		if (abs(depth - lap) < 0.6 && vn(px / vec2(7.0, 5.0)) > 0.36) col = mix(col, lite, 0.75);
+		// —— 月亮
+		if (moon > 0.01) {
+			vec2 q = px - moon_at;
+			float below = max(q.y, 0.0), rip = sin(q.y * 0.85 + t * 1.7) * 1.1 + sin(q.y * 0.33 - t * 1.1) * 1.3;
+			float body = length(vec2(q.x + rip * smoothstep(-14.0, 14.0, q.y), q.y * 1.04));
+			float halo = exp(-length(q * vec2(1.0, 0.8)) / 46.0) + 0.55 * exp(-abs(q.x) / (16.0 + below * 0.10)) * exp(-below / 190.0) * step(0.0, q.y);
+			// 月晕：交错抖一下再分档，边缘就散开了，不会一圈一圈的
+				float dith = (mod(px.x + px.y * 2.0, 5.0) / 5.0 + vn(px / vec2(9.0, 3.0)) * 0.9 - 0.8) * 0.11;
+			col += clamp(floor((halo + dith) * 9.0) / 9.0, 0.0, 1.2) * vec3(0.26, 0.24, 0.32) * moon;
+			vec3 cream = vec3(1.0, 0.965, 0.800);
+			if (body < 13.5) {
+				vec3 m = cream;
+				if (length(q - vec2(-4.0, -3.0)) < 3.4 || length(q - vec2(4.5, 3.0)) < 2.6 || length(q - vec2(-1.0, 6.0)) < 1.9 || length(q - vec2(5.0, -6.0)) < 1.6) m = vec3(0.905, 0.850, 0.690);
+				if (body > 12.3) m = vec3(0.960, 0.905, 0.730);
+				if (q.y > 6.0 && mod(px.y, 3.0) < 1.0 && vn(vec2(px.x / 6.0, px.y + t * 2.0)) > 0.45) m = col;
+				col = mix(col, m, moon);
+			} else if (q.y > 9.0) {
+				float reach = 1.0 - clamp(below / 300.0, 0.0, 1.0), half_w = 11.0 + below * 0.16;
+				float r2 = floor(px.y / 2.0), on = mod(px.y, 2.0) < 1.0 || hash(vec2(r2, 3.0)) > 0.72 ? 1.0 : 0.0;
+				float sway = sin(t * 0.7 + q.y * 0.05) * 3.0 + (hash(vec2(r2, floor(t * 1.3))) - 0.5) * 7.0;
+				float n = vn(vec2((q.x + sway) / (6.0 + below * 0.045), r2 * 1.31 + t * 0.75));
+				float th = 0.30 + 0.62 * pow(abs(q.x + sway) / half_w, 1.5) + 0.34 * (1.0 - reach);
+				if (on > 0.5 && n > th && abs(q.x) < half_w * 1.6) col = mix(col, n > th + 0.16 ? cream : mix(cream, lite, 0.45), moon * (n > th + 0.10 ? 1.0 : 0.72));
+			}
+			// 星星落在水里
+			vec2 cs = vec2(23.0, 17.0), id = floor(px / cs), sp = id * cs + floor(vec2(hash(id + 2.0), hash(id + 5.0)) * cs);
+			float hh = hash(id + 31.0), tw = sin(t * (0.7 + hh * 1.6) + hh * 60.0);
+			if (hh > 0.55 && depth > 10.0 && tw > 0.2 && (px == sp || (hh > 0.93 && tw > 0.8 && length(px - sp) < 1.1))) col = mix(col, vec3(0.86, 0.86, 1.0), moon * 0.85);
 		}
 	}
-
-	// 南岸（陆地在下方）的白色水线，像浪轻轻拍岸。
-	vec4 below = cell(px + vec2(0.0, 1.0));
-	vec4 below2 = cell(px + vec2(0.0, 2.0));
-	if (below.a < 0.5) {
-		idx = hash(vec2(floor((px.x + t * 3.0) / 3.0), 1.0)) > 0.35 ? 7 : 6;
-	} else if (below2.a < 0.5 && speed < 0.02) {
-		idx = max(idx, 6);
-	}
-	// 左右与北边贴岸处压暗一格，岸线更清楚。
-	if (cell(px + vec2(0.0, -1.0)).a < 0.5 || cell(px + vec2(1.0, 0.0)).a < 0.5 || cell(px + vec2(-1.0, 0.0)).a < 0.5) {
-		if (below.a > 0.5) idx = 3;
-	}
-	COLOR = vec4(ramp(idx), 1.0);
+	COLOR = vec4(col, 1.0);
 }

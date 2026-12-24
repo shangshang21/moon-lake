@@ -8,15 +8,15 @@
 html,body{margin:0;height:100%;background:#0d0f1c;overflow:hidden;touch-action:none;font:16px/1.7 -apple-system,"PingFang SC","Noto Sans SC",sans-serif;color:#e9e2cf}
 canvas{display:block;outline:0}
 #cover{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;box-sizing:border-box;text-align:center;background:#0d0f1c url(cover.png) center/cover;image-rendering:pixelated}
-#cover::before{content:"";position:absolute;inset:0;background:rgba(9,11,24,.62)}#cover>*{position:relative}
+#cover::before{content:"";position:absolute;inset:0;background:rgba(10,9,34,.44)}#cover>*{position:relative}
 h1{font-size:44px;letter-spacing:.2em;margin:0 0 0 .2em;font-weight:600}p{margin:0;max-width:26em}
 button{font:inherit;font-size:18px;color:#1a1626;background:#f2d58c;border:0;border-radius:4px;min-height:52px;padding:0 34px;cursor:pointer}button:disabled{background:#59586b;color:#d8d3e4;cursor:default}
-button:focus-visible{outline:3px solid #fff;outline-offset:3px}#turn{display:none}@media(orientation:portrait) and (pointer:coarse){#turn{display:block}}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(orientation:portrait){#cover{background-image:url(cover-tall.png);justify-content:flex-start;padding-top:13vh}}
 </style></head><body><canvas id="canvas" tabindex="0"></canvas>
 <div id="cover"><h1>月见湖</h1><p>两个人，一只狗，一座湖边的小屋。种菜、钓鱼，或者什么也不做，去长椅上坐着。</p>
-<button id="go" disabled>正在取 0%</button><p id="how"></p><p id="turn">手机横过来更好看</p></div>
+<button id="go" disabled>正在取 0%</button><p id="how"></p></div>
 <script src="index.js"></script><script>
-const G={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":2887196,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},b=document.getElementById('go'),c=document.getElementById('cover'),how=document.getElementById('how');
+const G={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3338964,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},b=document.getElementById('go'),c=document.getElementById('cover'),how=document.getElementById('how');
 const total=Object.values(G.fileSizes||{}).reduce((a,x)=>a+x,0);
 G.onProgress=(n,t)=>{if(b.disabled&&/正在取/.test(b.textContent))b.textContent='正在取 '+Math.min(99,Math.round(100*n/(t||total)))+'%'};
 const e=new Engine(G);

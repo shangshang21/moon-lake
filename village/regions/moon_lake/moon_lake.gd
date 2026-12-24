@@ -1,18 +1,18 @@
 extends "res://village/regions/region.gd"
 ## 月见湖：新手村的第一块地方，也是整个游戏的“招牌画面”。
-## 地面、水场和摆放都来自 tools/pixel/moon_lake.py 生成的同一份数据，
+## 地面、水场和摆放都来自 tools/art/lake.py 生成的同一份数据，
 ## 所以看到的岸线就是走不过去的岸线。
 
 const LAKE_SHADER := preload("res://village/shaders/lake.gdshader")
-const MOON_SHADER := preload("res://village/shaders/moon_path.gdshader")
+const MIST_SHADER := preload("res://village/shaders/mist.gdshader")
 const REFLECT_SHADER := preload("res://village/shaders/reflection.gdshader")
 const ART := "res://village/art/moon_lake/"
 const FISHING := preload("res://village/regions/moon_lake/fishing.gd")
 
 var field_tex: Texture2D
 var field_img: Image
-var moon_mat: ShaderMaterial
-var fireflies: CPUParticles2D
+var water_mat: ShaderMaterial
+var mist_mat: ShaderMaterial
 var fishing: Node2D
 
 
@@ -42,6 +42,7 @@ func _build_ground() -> void:
 	wm.set_shader_parameter("field", field_tex)
 	wm.set_shader_parameter("art_size", Vector2(SIZE))
 	water.material = wm
+	water_mat = wm
 	add_child(water)
 	var ground := Sprite2D.new()
 	ground.name = "Ground"
@@ -49,19 +50,17 @@ func _build_ground() -> void:
 	ground.centered = false
 	ground.z_index = -990
 	add_child(ground)
-	var moon := Sprite2D.new()
-	moon.name = "MoonPath"
-	moon.texture = field_tex
-	moon.centered = false
-	moon.z_index = -960
-	moon_mat = ShaderMaterial.new()
-	moon_mat.shader = MOON_SHADER
-	moon_mat.set_shader_parameter("field", field_tex)
-	moon_mat.set_shader_parameter("column_x", float(layout["moon_column_x"]))
-	moon_mat.set_shader_parameter("art_size", Vector2(SIZE))
-	moon_mat.set_shader_parameter("bottom_y", float(layout["shore_y"]))
-	moon.material = moon_mat
-	add_child(moon)
+	var mist := Sprite2D.new()
+	mist.name = "Mist"
+	mist.texture = field_tex
+	mist.centered = false
+	mist.z_index = -945
+	mist_mat = ShaderMaterial.new()
+	mist_mat.shader = MIST_SHADER
+	mist_mat.set_shader_parameter("field", field_tex)
+	mist_mat.set_shader_parameter("art_size", Vector2(SIZE))
+	mist.material = mist_mat
+	add_child(mist)
 
 
 func water_at(p: Vector2) -> bool:
@@ -96,72 +95,34 @@ func _build_props() -> void:
 	var pier := Sprite2D.new()
 	pier.name = "Pier"
 	pier.texture = tex("pier")
-	if pier.texture:
-		pier.centered = false
-		pier.position = Vector2(p["x"] - 10, p["y"] - 14)
-		pier.z_index = -950
-		add_child(pier)
-	var oak := place("oak", Vector2(layout["oak"][0], layout["oak"][1]))
-	reflect(oak, 150.0)
-	if layout.has("tree_small"):
-		place("tree_small", Vector2(layout["tree_small"][0], layout["tree_small"][1]))
+	pier.centered = false
+	pier.position = Vector2(p["x"] + p["w"] / 2 - 34, p["y"] - 24)
+	pier.z_index = -940
+	add_child(pier)
+	reflect(place("oak", Vector2(layout["oak"][0], layout["oak"][1])), 150.0)
+	reflect(place("tree_small", Vector2(layout["tree_small"][0], layout["tree_small"][1])), 60.0)
 	for r in layout["rocks"]:
-		var s := place("rock_" + String(r[2]), Vector2(r[0], r[1]))
-		reflect(s, 30.0)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
+		reflect(place(String(r[2]), Vector2(r[0], r[1])), 30.0)
 	for r in layout["reeds"]:
-		var s := place("reeds_%d" % rng.randi_range(0, 2), Vector2(r[0], r[1]), rng.randf() < 0.5)
-		reflect(s, 34.0)
+		reflect(place("reeds_%d" % int(r[2]), Vector2(r[0], r[1]), int(r[0]) % 2 == 0), 34.0)
 	for l in layout["lilies"]:
-		var s := place("lily_flower" if int(l[2]) == 1 else "lily", Vector2(l[0], l[1]))
-		if s:
-			s.z_index = -955
-	for b in layout["bushes"]:
-		place("bush", Vector2(b[0], b[1]), rng.randf() < 0.5)
+		place("lily_%d" % int(l[2]), Vector2(l[0], l[1])).z_index = -955
+	for f in layout["flora"]:
+		var s := place(String(f[0]), Vector2(f[1], f[2]), bool(f[3]))
+		if String(f[0]) in ["oak", "tree_small", "tree_blossom", "bush_wide"]:
+			see_through.append(s)
 	for b in layout["bushes_fg"]:
-		var s := place("bush_fg", Vector2(b[0], b[1]), String(b[2]) == "right", 400)
-	for t in layout.get("tallgrass", []):
-		place("tallgrass", Vector2(t[0], t[1]), rng.randf() < 0.5, 200)
-	var bench := place("bench", Vector2(layout["bench"][0], layout["bench"][1]))
+		place("bush_wide", Vector2(b[0], b[1]), String(b[2]) == "right", 400)
+	place("bench", Vector2(layout["bench"][0], layout["bench"][1]))
 	var li := 0
 	for l in layout["lanterns"]:
 		var at := Vector2(l[0], l[1])
 		var flip := li == 1                       # 右边那盏镜像，两盏灯都朝栈桥挂
 		place("lantern", at, flip)
-		var g_at := at + Vector2(-7 if flip else 6, -60)
-		lamp(g_at + Vector2(0, 54), "lantern_glass", g_at - Vector2(6, 0), int(at.y) + 60)
+		var g_at := at + Vector2(-15 if flip else -1, -72)
+		glass("lantern_glass", g_at, int(at.y) + 1, flip)
+		lamp(g_at + Vector2(8, 30), 150.0, 0.62, Vector3(1.0, 0.76, 0.40))
 		li += 1
-
-
-func _build_fireflies() -> void:
-	fireflies = CPUParticles2D.new()
-	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	img.fill(Color("ffe08f"))
-	fireflies.texture = ImageTexture.create_from_image(img)
-	fireflies.amount = 70
-	fireflies.lifetime = 8.0
-	fireflies.preprocess = 8.0
-	fireflies.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	fireflies.position = Vector2(640, 470)
-	fireflies.emission_rect_extents = Vector2(560, 120)
-	fireflies.gravity = Vector2.ZERO
-	fireflies.spread = 180.0
-	fireflies.initial_velocity_min = 1.5
-	fireflies.initial_velocity_max = 5.0
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0))
-	ramp.set_color(1, Color(1, 1, 1, 0))
-	ramp.add_point(0.2, Color(1, 1, 1, 1))
-	ramp.add_point(0.45, Color(1, 1, 1, 0))
-	ramp.add_point(0.6, Color(1, 1, 1, 1))
-	ramp.add_point(0.85, Color(1, 1, 1, 1))
-	fireflies.color_ramp = ramp
-	var un := CanvasItemMaterial.new()
-	un.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
-	fireflies.material = un
-	fireflies.z_index = 800
-	add_child(fireflies)
 
 
 ## 溪水在落差处翻白、在入湖口散开：两团像素水花粒子，按 12 帧/秒取整移动。
@@ -232,7 +193,16 @@ func _blink_fireflies(night: float) -> void:
 
 func set_time(hour: float, night: float) -> void:
 	_blink_fireflies(night)
-	moon_mat.set_shader_parameter("strength", smoothstep(0.55, 0.95, night))
+	var dusk: float = game.SKY.dusk_at(hour)
+	water_mat.set_shader_parameter("night", night)
+	water_mat.set_shader_parameter("dusk", dusk)
+	water_mat.set_shader_parameter("moon", smoothstep(0.55, 0.95, night))
+	mist_mat.set_shader_parameter("strength", maxf(night, dusk * 0.7))
+	mist_mat.set_shader_parameter("tint", Vector3(1.0, 0.80, 0.78).lerp(Vector3(0.62, 0.60, 0.92), night))
+	if camera:
+		# 水里的月亮跟着看的人走，和真的一样：人往左，它也往左；只是不离开湖心
+		var c: Vector2 = camera.position
+		water_mat.set_shader_parameter("moon_at", Vector2(clampf(c.x + 18.0, 600.0, 900.0), clampf(c.y - game.view.y * 0.30, 70.0, 330.0)).round())
 	set_lamps(night)
 	fireflies.emitting = night > 0.6
 	fireflies.visible = night > 0.3
@@ -257,7 +227,7 @@ func _build_collision() -> void:
 	if layout.has("tree_small"):
 		body(ellipse_pts(Vector2(layout["tree_small"][0] - 10, layout["tree_small"][1] - 4), Vector2(16, 6)))
 	for r in layout["rocks"]:
-		var big := String(r[2]) == "big"
+		var big := String(r[2]) == "rock_big"
 		body(ellipse_pts(Vector2(r[0], r[1] - 4), Vector2(18 if big else 10, 5)))
 	world_edges()
 
@@ -267,7 +237,7 @@ func camera_target() -> Vector2:
 		return game.hero.position.lerp(fishing.bob_at, 0.45) + Vector2(0, -10)
 	if game.hero.seated:
 		var v: Array = layout["seated_view"]
-		return Vector2(v[0], v[1])
+		return Vector2(minf(v[0], layout["bench"][0] + game.view.x * 0.13), v[1])
 	return game.hero.position + Vector2(0, -28)
 
 

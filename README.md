@@ -1,8 +1,8 @@
 # 月见湖
 
-[![从小屋走到湖边，坐下，看月亮](docs/tour.gif)](https://shangshang21.github.io/moon-lake/play/)
+[![沿着踏石走到湖边，坐下，看月亮](docs/tour.webp)](https://shangshang21.github.io/moon-lake/play/)
 
-**在浏览器里走进去，手机也行，横过来更好看**
+**在浏览器里走进去，手机也行，横着竖着都铺满屏幕**
 
 https://shangshang21.github.io/moon-lake/play/
 
@@ -14,7 +14,8 @@ https://shangshang21.github.io/moon-lake/play/
 |---|---|
 | 是什么 | 一座湖边小村：两个人，一只狗，一座小屋，一片菜地，一条栈桥 |
 | 能做什么 | 种菜，钓鱼，翻手账，睡到天亮；或者什么也不做，去长椅上坐着 |
-| 画面 | 640×360 真像素，图都由 Python 脚本画出来，没有用素材包 |
+| 画面 | 真像素，一格就是一格。人、树、家具由图像模型起稿，脚本还原到格子上，再拼成地图 |
+| 光 | 夜色、灯笼、炉火、月光、薄雾、水面，都是实时算的 |
 | 声音 | 两首小曲和所有音效都由代码合成 |
 | 引擎 | Godot 4.7.2 |
 
@@ -23,8 +24,9 @@ https://shangshang21.github.io/moon-lake/play/
 | | |
 |---|---|
 | ![夜里坐在长椅上](docs/bench-night.png) | ![在炉火前靠着坐](docs/fireside.png) |
-| ![在栈桥尽头钓鱼](docs/fishing.gif) | ![下午的菜园](docs/garden.png) |
-| ![布面手账](docs/journal.png) | ![白天的湖](docs/day.png) |
+| ![在栈桥尽头钓鱼](docs/fishing.webp) | ![下午的菜园](docs/garden.png) |
+| ![亮着灯的小屋](docs/house-night.png) | ![白天的湖](docs/day.png) |
+| ![布面手账](docs/journal.png) | |
 
 ## 怎么玩
 
@@ -37,31 +39,39 @@ https://shangshang21.github.io/moon-lake/play/
 
 站着不动几秒，她会自己去找事做：闻花，摸狗，看水，晾衣服。你一迈步，她就跟上来。
 
-## 三个做法
+## 四个做法
 
-1. **先挖坑，再放水。** 湖不是一张贴图。脚本先算出每一处离岸多远，再按远近铺出深浅、岸线和波光。溪水的方向也是沿着河道算的。画面和碰撞读同一份数据，所以看到的岸边就是真正走不过去的地方。
-2. **月光是一条一条的。** 倒影没有用渐变，而是把一条光路切成横着的短线，近处宽，远处窄，每一条自己亮、自己灭。
-3. **全场一种像素。** 人、树、字、界面都落在同一张 640×360 的格子上。早先试过让图像模型出整张大图再裁，几种像素密度混在一起，东西总像是贴上去的。
+1. **先挖坑，再放水。** 湖不是一张贴图。脚本先算出每一处离岸多远，再按远近铺出深浅和岸线。溪水的方向也是沿着河道算的。画面和碰撞读同一份数据，所以看到的岸边就是真正走不过去的地方。
+2. **先出整张目标图，再一件件画。** 先让图像模型画三张“想要的画面”，挑定一张，后面每一件东西都照着它画。模型给的像素格子大小不匀，脚本就给每一件单独找格子：试遍相位，挑颜色最整齐的那一套，每格只留占多数的颜色。
+3. **灯照出来的是东西自己的颜色。** 夜色是乘上去的。灯光那一层先把夜色除回来，再把灯照到的部分加上去，所以灯下的草是绿的，木头是橙的，不会蒙上一层黄。
+4. **水里的月亮跟着人走。** 真的倒影就是这样：你往左走，它也往左。月亮下面那条光路是一条条横着的短线，近处宽，远处窄，每一条自己亮、自己灭。
 
 ## 从哪儿变过来的
 
-最早的原型在 [prototype](prototype)：一屏湖，只有一个人，月亮是水里的一个小圆点。后来觉得它像一张地图，不像一个想待着的地方，于是重画了一遍：镜头拉近，灯点起来，长椅上多坐了一个人。
+第一版在 [prototype](prototype)：一屏湖，一个人，月亮是水里的一个小圆点。
+
+第二版把镜头拉近，点了灯，长椅上多坐了一个人。那一版的图全是用代码一笔一笔画的，画面偏灰，东西也硬。
+
+第三版就是现在这版。地图、玩法和代码都留着，画面全部重来：换了画法，也重写了光。
 
 ## 自己跑
 
 用 Godot 4.7.2 打开这个文件夹，按 F5。重新出图和出声音：
 
 ```sh
-python -m pip install pillow
-python tools/pixel/moon_lake.py
+python -m pip install pillow numpy scipy
+python tools/art/lake.py
+python tools/art/home.py
+python tools/art/actors.py
 python tools/audio/bgm.py
 ```
 
 | 文件夹 | 里面是什么 |
 |---|---|
 | [village](village) | 游戏本体 |
-| [tools/pixel](tools/pixel) | 画图的脚本 |
+| [tools/art](tools/art) | 切图、对齐格子、拼地图的脚本，原稿在 sheets 里 |
+| [tools/pixel](tools/pixel) | 上一版的画图脚本；湖的形状和界面小图还用它 |
 | [tools/audio](tools/audio) | 合成音乐和音效的脚本 |
 | [play](play) | 导出好的网页版 |
 
-尚尚定方向和验收，Claude 写代码、画图、配乐。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。
+尚尚定方向和验收，Claude 写代码、做光影、拼地图、配乐，GPT 画人物和摆设的原稿。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。

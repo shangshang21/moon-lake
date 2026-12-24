@@ -6,7 +6,7 @@ const ART := "res://village/art/inside/"
 const MOON_COLOR := Vector3(0.62, 0.74, 1.0)
 
 var fire: Sprite2D
-var fire_mat: ShaderMaterial
+var fire_light: Dictionary
 var moon_mats: Array[ShaderMaterial] = []
 var night_glass: Sprite2D
 var seated_time := 0.0
@@ -31,7 +31,7 @@ func _ready() -> void:
 		var s := place(key, Vector2(layout[key][0], layout[key][1]))
 		if key in ["fireplace", "bookshelf", "kitchen"]:
 			s.z_index = 100           # 靠后墙的东西永远在人后面
-	var dog := place("dog", Vector2(layout["dog"][0], layout["dog"][1]))
+	var dog := place("dog_sleep", Vector2(layout["dog"][0], layout["dog"][1]))
 	if dog:
 		dog.z_index = 161
 	for p in layout["plants"]:
@@ -40,19 +40,18 @@ func _ready() -> void:
 	fire = Sprite2D.new()
 	fire.texture = tex("fire")
 	fire.region_enabled = true
-	fire.region_rect = Rect2(0, 0, 44, 34)
+	fire.region_rect = Rect2(0, 0, 34, 34)
 	fire.centered = false
 	fire.position = Vector2(layout["fire"][0], layout["fire"][1])
 	fire.z_index = 101
 	fire.material = unshaded()
 	add_child(fire)
-	lamp(Vector2(320, 160), "", Vector2.ZERO, 0, Vector2i(380, 250))
-	fire_mat = lamp_mats[-1]
+	fire_light = lamp(Vector2(320, 150), 240.0, 0.82, Vector3(1.0, 0.64, 0.34))
 	var fl: Array = layout["floor_lamp"]
-	lamp(Vector2(fl[0], fl[1] - 2), "floor_lamp_glass", Vector2(fl[0] - 9, fl[1] - 64), int(fl[1]) + 1, Vector2i(96, 48))
-	lamp_mats[-1].set_shader_parameter("boost", 1.7)
+	lamp(Vector2(fl[0], fl[1] - 40), 90.0, 0.55)
+	glass("floor_lamp_glass", Vector2(fl[0] - 14, fl[1] - 61), int(fl[1]) + 1)
 	var d: Array = layout["desk"]
-	lamp(Vector2(d[0] + 24, d[1] + 4), "", Vector2.ZERO, 0, Vector2i(90, 56))
+	lamp(Vector2(d[0] + 24, d[1] - 30), 70.0, 0.5)
 	# 月光：从窗格里斜斜落到地板上的一块光，带十字窗格的暗线
 	var beam_shader: Shader = load("res://village/shaders/light_mask.gdshader")
 	for w in layout["windows"]:
@@ -95,11 +94,11 @@ func _build_collision() -> void:
 func tint(hour: float) -> Color:
 	# 屋里不跟着外面黑下去：白天暖白，夜里压暗一些，主要靠炉火和灯
 	var night: float = game.SKY.night_at(hour)
-	return Color(1.0, 0.97, 0.92).lerp(Color(0.6, 0.55, 0.62), night)
+	return Color(1.0, 0.97, 0.92).lerp(Color(0.60, 0.54, 0.70), night)
 
 
 func set_time(_hour: float, night: float) -> void:
-	set_lamps(maxf(night, 0.55))           # 屋里的灯白天也亮着一点
+	set_lamps(maxf(night, 0.36))           # 白天炉火和灯也亮着一点
 	night_glass.visible = night > 0.5
 	for m in moon_mats:
 		m.set_shader_parameter("strength", smoothstep(0.6, 1.0, night))
@@ -111,8 +110,8 @@ func _process(delta: float) -> void:
 	update_camera(delta)
 	check_exits()
 	_fire_t += delta
-	fire.region_rect = Rect2((int(_fire_t * 8.0) % 3) * 44, 0, 44, 34)
-	fire_mat.set_shader_parameter("strength", 1.0 + sin(_fire_t * 7.0) * 0.05 + sin(_fire_t * 13.0) * 0.03)
+	fire.region_rect = Rect2((int(_fire_t * 7.0) % 4) * 34, 0, 34, 34)
+	fire_light["flicker"] = 1.0 + sin(_fire_t * 7.0) * 0.05 + sin(_fire_t * 13.0) * 0.03
 	if game.hero.seated:
 		seated_time += delta
 		if seated_time > 4.0 and not game.partner.leaning:

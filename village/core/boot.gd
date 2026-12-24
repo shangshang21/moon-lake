@@ -30,7 +30,10 @@ var sky_tint: CanvasModulate
 var hud_layer: CanvasLayer
 var ui_layer: CanvasLayer
 var fade: ColorRect
+var light_rect: ColorRect          # 盖住整个世界的灯光层（在 HUD 下面）
 var qa := {}
+var view := Vector2(640, 360)     # 镜头看得到多大一块（游戏像素），跟着屏幕的形状变
+signal view_changed
 var touch_dir := Vector2.ZERO    # 触屏摇杆的方向（-1..1）
 var fish_best := {}              # 每种鱼钓到过的最大尺寸
 var saving := false             # 正常开游戏才读写存档；带测试参数时不碰
@@ -38,9 +41,9 @@ var _frames := 0
 
 
 func _ready() -> void:
-	if OS.has_feature("web"):  # 网页里窗口大小由不得我们，整数倍会剩很宽的黑边
-		get_tree().root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
 	_parse_args()
+	get_tree().root.size_changed.connect(_fit)
+	_fit()
 	clock = CLOCK.new()
 	clock.name = "Clock"
 	add_child(clock)
@@ -57,6 +60,16 @@ func _ready() -> void:
 	add_child(world)
 	sky_tint = CanvasModulate.new()
 	world.add_child(sky_tint)
+	var light_layer := CanvasLayer.new()
+	light_layer.layer = 5
+	add_child(light_layer)
+	light_rect = ColorRect.new()
+	light_rect.size = view
+	light_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lm := ShaderMaterial.new()
+	lm.shader = load("res://village/shaders/light.gdshader")
+	light_rect.material = lm
+	light_layer.add_child(light_rect)
 	hud_layer = CanvasLayer.new()
 	hud_layer.layer = 10
 	add_child(hud_layer)
@@ -83,7 +96,7 @@ func _ready() -> void:
 	add_child(fade_layer)
 	fade = ColorRect.new()
 	fade.color = Color(0.09, 0.08, 0.12, 0.0)
-	fade.size = Vector2(640, 360)
+	fade.size = view
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fade_layer.add_child(fade)
 	hero = ACTOR.new()
@@ -94,6 +107,7 @@ func _ready() -> void:
 	partner.name = "Yue"
 	partner.sheet_name = "moon"
 	partner.leader = hero
+	_fit()
 	saving = qa.is_empty() or qa.has("save")
 	if qa.has("fresh"):
 		SAVE.erase()
@@ -111,6 +125,41 @@ func _ready() -> void:
 		go_to(String(qa.get("region", "moon_lake")), "")
 	clock.minute_changed.connect(_on_minute)
 	_apply_qa()
+
+
+## 画面铺满任何形状的屏幕：先定一个整数放大倍数，让短边落在 270～450 像素之间，
+## 再用“屏幕 ÷ 倍数”当镜头大小。竖着拿看到的是一长条，横着拿看到的是一宽条，像素始终方方正正。
+func _fit() -> void:
+	var root := get_tree().root
+	var win := Vector2(root.size)
+	if qa.has("view"):
+		var xy := String(qa["view"]).split("x")
+		win = Vector2(float(xy[0]), float(xy[1])) * 2.0
+	if win.x < 16 or win.y < 16:
+		return
+	var short := minf(win.x, win.y)
+	var k := maxf(1.0, roundf(short / (380.0 if win.x > win.y else 320.0)))      # 横着的屏幕看得远一点
+	while k > 1.0 and short / k < 270.0:
+		k -= 1.0
+	while win.y / k > 720.0 or win.x / k > 1280.0:      # 特别长的手机屏：再放大一档，别超出地图露黑边
+		k += 1.0
+	view = (win / k).floor().clamp(Vector2(160, 160), Vector2(1280, 720))
+	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL
+	root.content_scale_size = Vector2i(view)
+	if fade:
+		fade.size = view
+		light_rect.size = view
+	if journal and ui_layer:       # 手账是一本摊开的书，窄屏上整本缩小放进来
+		var tall := view.x < 432.0 and view.y >= 516.0
+		journal.arrange(tall)
+		var s := 1.0 if tall else minf(1.0, minf((view.x - 8.0) / 424.0, (view.y - 16.0) / 260.0))
+		ui_layer.scale = Vector2(s, s)
+		ui_layer.offset = (view / 2.0 - (Vector2(222, 302) if tall else Vector2(320, 182)) * s).round()
+	if is_instance_valid(region) and region.has_method("snap_camera") and region.camera:
+		region.snap_camera()
+	view_changed.emit()
 
 
 func _on_minute(_h: int, m: int) -> void:
@@ -297,10 +346,11 @@ func toast(text: String) -> void:
 		_toast.add_theme_color_override("font_outline_color", Color("17151f"))
 		_toast.add_theme_constant_override("outline_size", 2)
 		_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_toast.size = Vector2(640, 16)
-		_toast.position = Vector2(0, 300)
-		ui_layer.add_child(_toast)
+		_toast.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+		hud_layer.add_child(_toast)
 	_toast.text = text
+	_toast.size = Vector2(view.x - 24, 16)
+	_toast.position = Vector2(12, view.y - 74)
 	_toast.modulate.a = 1.0
 	var t := create_tween()
 	t.tween_interval(1.8)
@@ -326,12 +376,41 @@ func travel(id: String, entry: String) -> void:
 	t.tween_property(fade, "color:a", 0.0, 0.22)
 
 
+## 把当前区域登记的灯换算成屏幕位置，交给灯光层。最多 16 盏，屏幕外的不算。
+func _light() -> void:
+	if not is_instance_valid(region) or region.get("lamps") == null or region.camera == null:
+		return
+	var night := SKY.night_at(clock.hour)
+	var spots := PackedVector4Array()
+	var hues := PackedVector3Array()
+	var corner: Vector2 = region.camera.position - (view / 2.0).floor()
+	var frame := Rect2(Vector2.ZERO, view)
+	for l in region.lamps:
+		var p: Vector2 = l["at"] - corner
+		var power: float = l["power"] * l["flicker"] * region.lamp_level
+		if power > 0.01 and spots.size() < 16 and frame.grow(l["radius"]).has_point(p):
+			spots.append(Vector4(p.x, p.y, l["radius"], power))
+			hues.append(l["hue"])
+	var m := light_rect.material as ShaderMaterial
+	m.set_shader_parameter("count", spots.size())
+	spots.resize(16)
+	hues.resize(16)
+	m.set_shader_parameter("lamp", spots)
+	m.set_shader_parameter("hue", hues)
+	m.set_shader_parameter("view", view)
+	m.set_shader_parameter("ambient", Vector3(sky_tint.color.r, sky_tint.color.g, sky_tint.color.b))
+	m.set_shader_parameter("vignette", 0.08 + 0.18 * night)
+	var outside: bool = region_id != "cottage"
+	RenderingServer.global_shader_parameter_set("moon_rim", smoothstep(0.55, 0.95, night) if outside else 0.0)
+
+
 func _process(_delta: float) -> void:
 	sky_tint.color = region.tint(clock.hour) if is_instance_valid(region) and region.has_method("tint") else SKY.color_at(clock.hour)
 	if is_instance_valid(region) and region.has_method("set_time"):
 		region.set_time(clock.hour, SKY.night_at(clock.hour))
 	if is_instance_valid(region) and region.has_method("ambience"):
 		set_ambience(region.ambience(SKY.night_at(clock.hour)))
+	_light()
 	_frames += 1
 	_music_tick(_delta)
 	if qa.has("press"):

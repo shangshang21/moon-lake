@@ -20,6 +20,7 @@ func _ready() -> void:
 	tag_tex = load("res://village/art/ui/tag_time.png")
 	season_tex = load("res://village/art/ui/seasons.png")
 	sky_tex = ImageTexture.new()
+	game.view_changed.connect(queue_redraw)
 
 
 func _process(delta: float) -> void:
@@ -88,7 +89,7 @@ func _digits(text: String, at: Vector2) -> void:
 
 
 func _draw() -> void:
-	var right := 640.0 - 6.0
+	var right: float = game.view.x - 6.0
 	var dial_at := Vector2(right - 34, 5)
 	draw_texture(sky_tex, dial_at + Vector2(4, 4))
 	draw_texture(frame_tex, dial_at)

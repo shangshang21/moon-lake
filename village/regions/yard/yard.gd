@@ -24,30 +24,31 @@ func _ready() -> void:
 func _build_cottage() -> void:
 	var at := Vector2(layout["cottage"][0], layout["cottage"][1])
 	var house := place("cottage", at)
-	var glass_tex := tex("cottage_glass")
-	var glass := Sprite2D.new()
-	glass.texture = glass_tex
-	glass.centered = false
-	glass.offset = house.offset
-	glass.position = at
-	glass.z_index = house.z_index + 1
-	glass.material = unshaded()
-	add_child(glass)
-	lamp_glass.append(glass)
-	# 窗前和门前地上的暖光
 	var top_left := at + house.offset
-	for wx in [59, 209]:
-		lamp(top_left + Vector2(wx, 262 + 24), "", Vector2.ZERO, 0, Vector2i(110, 64))
-	lamp(top_left + Vector2(164, 262 + 30), "", Vector2.ZERO, 0, Vector2i(150, 90))
-	# 烟囱的烟：一颗颗慢慢往上飘的浅灰小方块
+	glass("cottage_glass", top_left, house.z_index + 1)
+	# 窗前、门前、阁楼小窗的暖光
+	for wx in [82, 212]:
+		lamp(top_left + Vector2(wx, 196), 84.0, 0.95)
+	lamp(top_left + Vector2(150, 214), 150.0, 0.85)
+	lamp(top_left + Vector2(131, 100), 40.0, 0.35)
+	# 烟囱的烟：一团团慢慢往上飘，越飘越大越淡
 	smoke = CPUParticles2D.new()
-	var img := Image.create(2, 2, false, Image.FORMAT_RGBA8)
-	img.fill(Color("9b968f"))
+	var img := Image.create(9, 9, false, Image.FORMAT_RGBA8)
+	for y in range(9):
+		for x in range(9):
+			var r := Vector2(x - 4, y - 4).length()
+			if r < 4.3:
+				img.set_pixel(x, y, Color("e6dfe4") if x + y < 8 and r < 3.4 else Color("bdb3c4"))
 	smoke.texture = ImageTexture.create_from_image(img)
-	smoke.amount = 18
+	var grow := Curve.new()
+	grow.max_value = 2.0
+	grow.add_point(Vector2(0, 0.45))
+	grow.add_point(Vector2(1, 1.7))
+	smoke.scale_amount_curve = grow
+	smoke.amount = 9
 	smoke.lifetime = 4.0
 	smoke.preprocess = 4.0
-	smoke.position = top_left + Vector2(209, -2)
+	smoke.position = top_left + Vector2(208, 6)
 	smoke.direction = Vector2(0.25, -1)
 	smoke.spread = 12.0
 	smoke.initial_velocity_min = 8.0
@@ -55,7 +56,7 @@ func _build_cottage() -> void:
 	smoke.gravity = Vector2(3, 0)
 	smoke.fixed_fps = 12
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0.9))
+	ramp.set_color(0, Color(1, 1, 1, 0.62))
 	ramp.set_color(1, Color(1, 1, 1, 0))
 	smoke.color_ramp = ramp
 	smoke.z_index = 1500
@@ -69,48 +70,45 @@ func _build_fence() -> void:
 	var y0: int = f[1]
 	var x1: int = f[2]
 	var y1: int = f[3]
-	for y in [y0, y1]:
-		var x := x0
-		while x < x1:
-			if not (y == y0 and x + 32 > gate[0] and x < gate[1]):
-				place("fence_h", Vector2(x + 16, y))
-				body(rect_pts(Rect2(x, y - 6, 32, 6)))
-			x += 32
-		place("fence_post", Vector2(x1 + 3, y))
+	# 一段篱笆 54 像素（两根柱子的间距），从门两边往外排，柱子正好叠在一起
+	for run in [[x0, gate[0], y0], [gate[1], x1, y0], [x0, x1, y1]]:
+		var n := int(round((run[1] - run[0]) / 54.0))
+		var start: int = run[1] - n * 54 if run[0] == x0 and run[1] == gate[0] else run[0]
+		for k in range(n):
+			place("fence_h", Vector2(start + 27 + k * 54, run[2]))
+		body(rect_pts(Rect2(run[0], run[2] - 6, run[1] - run[0], 6)))
 	# 东西两边是一排矮树篱，把院子围起来
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 13
 	for hx in layout.get("hedge_x", [x0, x1]):
 		var y := y0 + 26
 		while y <= y1 + 8:
-			place("bush", Vector2(hx + rng.randi_range(-3, 3), y), rng.randf() < 0.5)
-			y += 34
+			var kind: String = ["bush_wide", "bush_wide", "bush_wide", "hydrangea", "fern_1", "tree_small"][rng.randi_range(0, 5)]
+			place(kind, Vector2(hx + (-26 if hx < 640 else 26) + rng.randi_range(-14, 14), y), rng.randf() < 0.5)
+			y += rng.randi_range(24, 36)
 		body(rect_pts(Rect2(hx - 20, y0, 40, y1 - y0 + 10)))
-	# 篱笆门两边的门柱
-	place("fence_post", Vector2(gate[0] - 2, y0))
-	place("fence_post", Vector2(gate[1] + 2, y0))
 
 
 func _build_props() -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
 	place("well", Vector2(layout["well"][0], layout["well"][1]))
 	place("mailbox", Vector2(layout["mailbox"][0], layout["mailbox"][1]))
 	place("woodpile", Vector2(layout["woodpile"][0], layout["woodpile"][1]))
 	place("barrel", Vector2(layout["barrel"][0], layout["barrel"][1]))
 	place("clothesline", Vector2(layout["clothesline"][0], layout["clothesline"][1]))
-	place("oak", Vector2(layout["oak"][0], layout["oak"][1]))
-	place("tree_small", Vector2(layout["tree_small"][0], layout["tree_small"][1]))
-	for p in layout.get("pots", []):
-		place("pot", Vector2(p[0], p[1]))
-	for f in layout.get("flowerbush", []):
-		place("flowerbush", Vector2(f[0], f[1]), rng.randf() < 0.5)
-	if layout.has("basket"):
-		place("basket", Vector2(layout["basket"][0], layout["basket"][1]))
-	for b in layout["bushes"]:
-		place("bush", Vector2(b[0], b[1]), rng.randf() < 0.5)
+	for key in ["oak", "tree_small", "basket", "scarecrow", "sign", "pumpkins"]:
+		var t := place(key, Vector2(layout[key][0], layout[key][1]))
+		if key in ["oak", "tree_small"]:
+			see_through.append(t)
+	for key in ["pot", "hydrangea"]:
+		for p in layout["pots" if key == "pot" else key]:
+			place(key, Vector2(p[0], p[1]))
 	for r in layout["rocks"]:
-		place("rock_" + String(r[2]), Vector2(r[0], r[1]))
+		place(String(r[2]), Vector2(r[0], r[1]))
+	for f in layout["flora"]:
+		var t := place(String(f[0]), Vector2(f[1], f[2]), bool(f[3]))
+		if String(f[0]) in ["oak", "tree_small", "tree_blossom", "bush_wide"]:
+			see_through.append(t)
+	_build_fireflies()
 	_build_farm()
 
 
@@ -183,16 +181,16 @@ func _draw_plots() -> void:
 			var w := Sprite2D.new()
 			w.texture = wet_tex
 			w.centered = false
-			w.position = at + Vector2(-11, -8)
+			w.position = at + Vector2(-13, -10)
 			w.z_index = -980
 			farm_layer.add_child(w)
 		var s := Sprite2D.new()
 		var a := AtlasTexture.new()
 		a.atlas = crop_tex
-		a.region = Rect2(int(p["stage"]) * 20, int(p["crop"]) * 24, 20, 24)
+		a.region = Rect2(int(p["stage"]) * 28, int(p["crop"]) * 26, 28, 26)
 		s.texture = a
 		s.centered = false
-		s.offset = Vector2(-10, -22)
+		s.offset = Vector2(-14, -23)
 		s.position = at + Vector2(0, 2)
 		s.z_index = int(at.y) + 2
 		s.flip_h = (cell.x * 7 + cell.y * 3) % 2 == 0
@@ -223,7 +221,7 @@ func _use_farm() -> bool:
 	var tool: int = game.hotbar.selected
 	if tool == 0:
 		if game.farm.water(cell):
-			game.hero.work("reach", 0.7)
+			game.hero.work("water", 0.7)
 			game.sfx("water_pour")              # 水壶倒水
 			_watering_can(at)
 	elif game.farm.plant(cell, tool - 1):
@@ -235,44 +233,32 @@ func _use_farm() -> bool:
 	return true
 
 
-## 浇水：人手里出现水壶，壶嘴朝目标格倾斜，一道水流落下去，溅起水珠。
+## 浇水：人提着水壶（画在人物动作里），一道水流落到目标格，溅起水珠。
 func _watering_can(at: Vector2) -> void:
-	var can := Sprite2D.new()
-	var a := AtlasTexture.new()
-	a.atlas = load(FARM_ART + "icons.png")
-	a.region = Rect2(0, 0, 16, 16)
-	can.texture = a
 	var hp: Vector2 = game.hero.position
-	var side := 1.0 if at.x >= hp.x else -1.0
-	can.flip_h = side < 0
-	can.position = (hp + Vector2(side * 10, -26 if at.y < hp.y else -18)).round()
-	can.z_index = int(hp.y) + 1 if at.y > hp.y else int(hp.y) - 1
-	add_child(can)
+	var spout: Vector2 = [Vector2(12, -26), Vector2(26, -38), Vector2(30, -20), Vector2(-30, -20)][game.hero.facing]
 	var stream := CPUParticles2D.new()
-	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
-	img.fill(Color("9dbdc4"))
+	var img := Image.create(1, 2, false, Image.FORMAT_RGBA8)
+	img.fill(Color("a9dcea"))
 	stream.texture = ImageTexture.create_from_image(img)
-	stream.amount = 18
+	stream.amount = 22
 	stream.lifetime = 0.35
-	stream.position = can.position + Vector2(side * 8, -2)
+	stream.position = hp + spout
 	stream.direction = (at + Vector2(0, -4) - stream.position).normalized()
-	stream.spread = 6.0
-	stream.initial_velocity_min = 50.0
-	stream.initial_velocity_max = 60.0
-	stream.gravity = Vector2(0, 160)
+	stream.spread = 7.0
+	stream.initial_velocity_min = 40.0
+	stream.initial_velocity_max = 56.0
+	stream.gravity = Vector2(0, 170)
 	stream.z_index = 1500
 	stream.fixed_fps = 12
 	add_child(stream)
 	var t := create_tween()
-	t.tween_property(can, "rotation", side * 0.5, 0.12)
-	t.tween_interval(0.45)
+	t.tween_interval(0.5)
 	t.tween_callback(func():
 		stream.emitting = false
-		_burst(at + Vector2(0, -6), Color("d7e6dc"), Vector2(0, 40), 10))
-	t.tween_property(can, "rotation", 0.0, 0.1)
-	t.tween_callback(func():
-		can.queue_free()
-		get_tree().create_timer(0.6).timeout.connect(stream.queue_free))
+		_burst(at + Vector2(0, -6), Color("cfeef2"), Vector2(0, 40), 10))
+	t.tween_interval(0.6)
+	t.tween_callback(stream.queue_free)
 
 
 ## 一小撮粒子：浇水是往下落的水珠，播种是蹦起来的土粒。
@@ -309,7 +295,7 @@ func _fly_to_basket(crop: int, at: Vector2) -> void:
 	s.z_index = 2100
 	add_child(s)
 	var screen_target: Vector2 = game.hotbar.basket_slot_pos(crop)
-	var world_target := camera.position - Vector2(320, 180) + screen_target
+	var world_target: Vector2 = camera.position - (game.view / 2.0).floor() + screen_target
 	var t := create_tween()
 	t.tween_property(s, "position", at + Vector2(0, -30), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	t.tween_interval(0.12)
@@ -349,6 +335,8 @@ func farm_demo() -> void:
 
 func set_time(_hour: float, night: float) -> void:
 	set_lamps(night)
+	fireflies.emitting = night > 0.6
+	fireflies.visible = night > 0.3
 
 
 func _process(delta: float) -> void:

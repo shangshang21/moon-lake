@@ -63,7 +63,7 @@ func _ready() -> void:
 	reel_ui = Node2D.new()
 	reel_ui.visible = false
 	reel_ui.draw.connect(_draw_reel)
-	game.ui_layer.add_child(reel_ui)
+	game.hud_layer.add_child(reel_ui)
 
 
 func _sprite(file: String, z: int) -> Sprite2D:
@@ -274,8 +274,8 @@ func _draw_reel() -> void:
 	# 挂在两个人头顶上方的一张纸条：160×22，深色水槽里一段月光色的亮区，一个小月牙来回扫
 	var head: Vector2 = game.hero.get_global_transform_with_canvas().origin
 	var o := (head + Vector2(-70, -112)).round()
-	o.x = clampf(o.x, 8, 640 - 170)
-	o.y = clampf(o.y, 8, 300)
+	o.x = clampf(o.x, 8, game.view.x - 170)
+	o.y = clampf(o.y, 8, game.view.y - 60)
 	var W := 160.0
 	reel_ui.draw_rect(Rect2(o - Vector2(1, 1), Vector2(W + 2, 26)), Color("241f2c"))
 	reel_ui.draw_rect(Rect2(o, Vector2(W, 24)), Color("ebdcbd"))
@@ -303,9 +303,10 @@ func _draw_reel() -> void:
 
 func _show_card(first: bool, record: bool) -> void:
 	card = Control.new()
-	card.position = Vector2(220, 120)
+	var mid: Vector2 = (game.view / 2.0 - Vector2(100, 60)).round()
+	card.position = mid
 	card.modulate.a = 0.0
-	game.ui_layer.add_child(card)
+	game.hud_layer.add_child(card)
 	var panel := NinePatchRect.new()
 	panel.texture = load("res://village/art/ui/paper_panel.png")
 	panel.size = Vector2(200, 84)
@@ -336,8 +337,8 @@ func _show_card(first: bool, record: bool) -> void:
 		stamp.position = Vector2(140, 32)
 		card.add_child(stamp)
 	var t := create_tween().set_parallel(true)
-	card.position.y = 132
-	t.tween_property(card, "position:y", 120.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	card.position.y = mid.y + 12
+	t.tween_property(card, "position:y", mid.y, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(card, "modulate:a", 1.0, 0.12)
 
 

@@ -40,7 +40,7 @@ func basket_slot_pos(crop: int) -> Vector2:
 
 func _origin() -> Vector2:
 	var total := 7 * SLOT + 6 * GAP + 18
-	return Vector2(floorf((640 - total) / 2.0), 360 - SLOT - 8)
+	return Vector2(floorf((game.view.x - total) / 2.0), game.view.y - SLOT - 8)
 
 
 func _process(delta: float) -> void:

@@ -1,11 +1,12 @@
 extends CharacterBody2D
 ## 新手村里的人。风由玩家操作；月跟在后面走，坐下时一起坐。
-## 精灵表格式见 tools/pixel/characters.py：16×32 一格，6 列 5 行。
+## 精灵表格式见 tools/art/actors.py：64×80 一格，6 列 8 行，脚底在 (32, 78)。
 
 enum Facing { DOWN, UP, RIGHT, LEFT }
 
-const CELL := Vector2i(32, 64)
-const WALK_FPS := 10.0
+const CELL := Vector2i(64, 80)
+const FOOT := Vector2(-32, -78)
+const WALK_FPS := 7.0
 const SPEED := 92.0
 
 @export var sheet_name := "hero"
@@ -50,7 +51,7 @@ func _ready() -> void:
 	shadow = Sprite2D.new()
 	shadow.texture = _shadow_texture()
 	shadow.centered = false
-	shadow.offset = Vector2(-9, -3)
+	shadow.offset = Vector2(-13, -5)
 	shadow.z_index = -1
 	shadow.z_as_relative = true
 	add_child(shadow)
@@ -58,27 +59,31 @@ func _ready() -> void:
 	sprite.texture = load("res://village/art/actors/%s.png" % sheet_name)
 	sprite.region_enabled = true
 	sprite.centered = false
-	sprite.offset = Vector2(-16, -62)
+	sprite.offset = FOOT
+	sprite.material = load("res://village/shaders/rim.tres")
 	add_child(sprite)
 	_set_frame(3, 0)
 	emote = Sprite2D.new()
 	emote.texture = load("res://village/art/ui/emotes.png")
 	emote.region_enabled = true
+	var plain := CanvasItemMaterial.new()
+	plain.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED        # 夜里泡泡也看得清
+	emote.material = plain
 	emote.centered = false
-	emote.position = Vector2(-8, -80)
+	emote.position = Vector2(-10, -88)
 	emote.z_index = 300
 	emote.visible = false
 	add_child(emote)
 
 
 static func _shadow_texture() -> ImageTexture:
-	# 脚下的影子：一块平的深色椭圆，半透明叠在地面上，不用棋盘格。
-	var img := Image.create(18, 5, false, Image.FORMAT_RGBA8)
-	var ink := Color(0.09, 0.08, 0.12, 0.42)
-	for y in range(5):
-		for x in range(18):
-			if Vector2((x - 8.5) / 9.0, (y - 2.0) / 2.6).length() <= 1.0:
-				img.set_pixel(x, y, ink)
+	# 脚下的影子：两档浓淡的蓝紫色椭圆，中间深、边上浅。
+	var img := Image.create(26, 9, false, Image.FORMAT_RGBA8)
+	for y in range(9):
+		for x in range(26):
+			var r := Vector2((x - 12.5) / 13.0, (y - 4.0) / 4.5).length()
+			if r <= 1.0:
+				img.set_pixel(x, y, Color(0.10, 0.10, 0.27, 0.46 if r < 0.74 else 0.24))
 	return ImageTexture.create_from_image(img)
 
 
@@ -153,7 +158,7 @@ func _think(delta: float) -> void:
 		errand["state"] = "do"
 		facing = errand["face"]
 		_errand_t = float(errand["dur"])
-		if errand["pose"] in ["bend", "reach", "pet"]:
+		if errand["pose"] in ["bend", "pet"]:
 			work(errand["pose"], _errand_t * 0.7)
 		if errand["emote"] != "":
 			_show_emote(errand["emote"])
@@ -242,13 +247,13 @@ func _show_emote(name: String) -> void:
 	var k := EMOTES.find(name)
 	if k < 0:
 		return
-	emote.region_rect = Rect2(k * 16, 0, 16, 17)
+	emote.region_rect = Rect2(k * 20, 0, 20, 20)
 	emote.visible = true
 	emote.modulate.a = 0.0
-	emote.position = Vector2(-8, -74)
+	emote.position = Vector2(-10, -82)
 	var t := create_tween().set_parallel()
 	t.tween_property(emote, "modulate:a", 1.0, 0.18)
-	t.tween_property(emote, "position:y", -80.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(emote, "position:y", -88.0, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var hold := float(errand.get("dur", 2.0)) - 0.4
 	t.chain().tween_interval(maxf(0.6, hold))
 	t.chain().tween_property(emote, "modulate:a", 0.0, 0.3)
@@ -279,7 +284,7 @@ func _footstep() -> void:
 	game.sfx(("step_wood_%d" if wood else "step_grass_%d") % _step_k, -6.0, 0.1)
 
 
-## 干活：弯腰（播种、收菜）或往前伸手（浇水），持续一小会儿再起身。
+## 干活：蹲下（播种、收菜）或提着水壶（浇水），持续一小会儿再起身。
 func work(kind: String, duration: float) -> void:
 	_work_kind = kind
 	_work_t = duration
@@ -288,9 +293,8 @@ func work(kind: String, duration: float) -> void:
 func _animate(delta: float, dir: Vector2) -> void:
 	if _work_t > 0.0:
 		_work_t -= delta
-		var base := 0 if _work_kind == "bend" else 3
-		if _work_kind == "pet":                  # 摸狗：弯腰和伸手来回换，像在一下一下地摸
-			base = 0 if int(_work_t / 0.38) % 2 == 0 else 3
+		var base := 3 if _work_kind == "water" else 0       # 浇水站着，其余（播种、收菜、闻花、摸狗）都蹲下
+		sprite.offset.y = FOOT.y + (1.0 if _work_kind == "pet" and int(_work_t / 0.38) % 2 == 0 else 0.0)
 		match facing:
 			Facing.DOWN: _set_frame(6, base)
 			Facing.UP: _set_frame(6, base + 1)
@@ -317,8 +321,8 @@ func _animate(delta: float, dir: Vector2) -> void:
 		else:
 			facing = Facing.DOWN if dir.y > 0 else Facing.UP
 		_anim_t += delta
-		var f := int(_anim_t * WALK_FPS) % 6
-		if controlled and f != _last_step_frame and (f == 1 or f == 4):
+		var f := int(_anim_t * WALK_FPS) % 4
+		if controlled and f != _last_step_frame and (f == 0 or f == 2):
 			_footstep()
 		_last_step_frame = f
 		match facing:
@@ -339,8 +343,8 @@ func _animate(delta: float, dir: Vector2) -> void:
 ## 干活的一下：身子往下一沉再起来（锄地、浇水、拔菜共用）。
 func use_pose() -> void:
 	var t := create_tween()
-	t.tween_property(sprite, "offset:y", -60.0, 0.06)
-	t.tween_property(sprite, "offset:y", -62.0, 0.12)
+	t.tween_property(sprite, "offset:y", FOOT.y + 2.0, 0.06)
+	t.tween_property(sprite, "offset:y", FOOT.y, 0.12)
 
 
 func sit(at: Vector2) -> void:

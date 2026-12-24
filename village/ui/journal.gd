@@ -47,7 +47,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil = ColorRect.new()
 	veil.color = Color(0.09, 0.08, 0.12, 0.0)
-	veil.size = Vector2(640, 360)
+	veil.position = Vector2(-1400, -1400)      # 比任何屏幕都大
+	veil.size = Vector2(3440, 3160)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
 	book = Control.new()
@@ -55,7 +56,7 @@ func _ready() -> void:
 	book.size = Vector2(424, 260)
 	book.modulate.a = 0.0
 	add_child(book)
-	_build()
+	arrange(false)
 	visible = false
 
 
@@ -88,31 +89,58 @@ func _sprite(tex_name: String, at: Vector2, region := Rect2()) -> TextureRect:
 	return t
 
 
+## 竖屏：两页上下摞着，像往上翻的本子；横屏：左右摊开。字都是原大，不缩。
+var stacked := false
+var flip := Vector2.ZERO                 # 右页（收集册）整体要挪到哪儿
+
+
+func arrange(tall: bool) -> void:
+	if tall == stacked and book.get_child_count() > 0:
+		return
+	stacked = tall
+	flip = Vector2(-202, 240) if stacked else Vector2.ZERO
+	book.size = Vector2(222, 500) if stacked else Vector2(424, 260)
+	var shot: Texture2D = photo.texture if is_instance_valid(photo) else null
+	for c in book.get_children():
+		book.remove_child(c)
+		c.queue_free()
+	right_page = null
+	_build()
+	photo.texture = shot
+
+
 func _build() -> void:
+	var w := book.size.x
 	# 布页签压在封皮下面，先画
 	for k in range(5):
 		var active := k == 0
-		var tab := _sprite("tabs", Vector2(416 + (5 if active else 0), 22 + k * 26), Rect2(k * 20, 0, 20, 22))
+		var tab := _sprite("tabs", Vector2(w - 8 + (5 if active else 0), 22 + k * 26), Rect2(k * 20, 0, 20, 22))
 		book.add_child(tab)
 		var icon := _sprite("tab_icons", tab.position + Vector2(9, 6), Rect2([1, 0, 2, 3, 4][k] * 9, 0, 9, 9))
 		icon.modulate = Color(1, 1, 1, 1.0 if active else 0.55)
 		book.add_child(icon)
-	book.add_child(_patch("cloth_panel", Rect2(0, 0, 424, 260), 10))
+	book.add_child(_patch("cloth_panel", Rect2(Vector2.ZERO, book.size), 10))
 	# 纸张厚度：页下面露出两层页边
-	_rect(Rect2(12, 13, 200, 240), "b89f7c")
-	_rect(Rect2(212, 13, 200, 240), "b89f7c")
-	_rect(Rect2(11, 12, 201, 240), "d8c4a0")
-	_rect(Rect2(212, 12, 201, 240), "d8c4a0")
-	book.add_child(_patch("paper_panel", Rect2(10, 10, 202, 240), 10))
-	book.add_child(_patch("paper_panel", Rect2(212, 10, 202, 240), 10))
-	# 中缝：越靠近书脊纸越暗，像纸页往里弯下去
+	for o: Vector2 in [Vector2.ZERO, Vector2(202, 0) + flip]:
+		_rect(Rect2(o + Vector2(12, 13), Vector2(200, 240)), "b89f7c")
+		_rect(Rect2(o + Vector2(11, 12), Vector2(201, 240)), "d8c4a0")
+		book.add_child(_patch("paper_panel", Rect2(o + Vector2(10, 10), Vector2(202, 240)), 10))
+	# 装订的那条缝：越靠近越暗，像纸页往里弯下去
 	var gutter := ["ebdcbd", "ebdcbd", "d8c4a0", "d8c4a0", "b89f7c", "8a7258"]
 	for i in range(gutter.size()):
-		_rect(Rect2(206 + i, 11, 1, 238), gutter[i])
-		_rect(Rect2(217 - i, 11, 1, 238), gutter[i])
-	for y in range(16, 246, 7):              # 书脊上的缝线
-		_rect(Rect2(211, y, 2, 3), "5e4a3c")
-	book.add_child(_sprite("ribbon", Vector2(336, 4)))
+		if stacked:
+			_rect(Rect2(11, 244 + i, 200, 1), gutter[i])
+			_rect(Rect2(11, 255 - i, 200, 1), gutter[i])
+		else:
+			_rect(Rect2(206 + i, 11, 1, 238), gutter[i])
+			_rect(Rect2(217 - i, 11, 1, 238), gutter[i])
+	if stacked:
+		for x in range(16, 206, 7):
+			_rect(Rect2(x, 249, 3, 2), "5e4a3c")
+	else:
+		for y in range(16, 246, 7):
+			_rect(Rect2(211, y, 2, 3), "5e4a3c")
+	book.add_child(_sprite("ribbon", Vector2(336, 4) if not stacked else Vector2(176, 4)))
 	_left_page()
 	_right_page()
 
@@ -186,6 +214,7 @@ func _right_page() -> void:
 		right_page.queue_free()
 	right_page = Control.new()
 	right_page.name = "RightPage"
+	right_page.position = flip
 	book.add_child(right_page)
 	var title := FONTS.label("收集册", INK, 16)
 	title.position = Vector2(228, 17)

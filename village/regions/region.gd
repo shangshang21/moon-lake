@@ -7,7 +7,9 @@ extends Node2D
 ##   entries     {"从哪来": [x, y, 朝向]}，"default" 是第一次进来的位置
 ##   exits       [{"rect": [x, y, w, h], "to": "区域名", "entry": "在那边的入口名"}]
 
-const LAMP_SHADER := preload("res://village/shaders/lamp_glow.gdshader")
+const WARM := Vector3(1.0, 0.66, 0.30)
+
+const RIM := preload("res://village/shaders/rim.tres")
 
 var game: Node
 var layout: Dictionary
@@ -16,8 +18,11 @@ var art_dir := ""
 var bodies: Node2D
 var camera: Camera2D
 var prompt: Sprite2D
-var lamp_mats: Array[ShaderMaterial] = []
+var lamps: Array[Dictionary] = []      # {at, radius, power, hue, on}：交给 boot 的灯光层去画
+var lamp_level := 0.0
 var lamp_glass: Array[CanvasItem] = []
+var see_through: Array[Sprite2D] = []   # 会挡住人的大树：人走到后面就变淡
+var fireflies: CPUParticles2D
 var _cam_pos := Vector2.ZERO
 var _leaving := false
 
@@ -54,6 +59,7 @@ func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Spr
 	s.offset = Vector2(-floorf(t.get_width() / 2.0), -t.get_height())
 	s.position = foot
 	s.z_index = int(foot.y) + z_offset
+	s.material = RIM
 	add_child(s)
 	return s
 
@@ -64,37 +70,70 @@ func unshaded() -> CanvasItemMaterial:
 	return m
 
 
-## 一盏夜里会亮的灯：地上一圈暖光（只改色相），加一块不受夜色压暗的发光贴图。
-func lamp(glow_at: Vector2, glass_name: String, glass_at: Vector2, glass_z: int, size := Vector2i(230, 170)) -> void:
-	var glow := Sprite2D.new()
-	var img := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-	img.fill(Color.WHITE)
-	glow.texture = ImageTexture.create_from_image(img)
-	glow.position = glow_at
-	glow.z_index = 900
-	var gm := ShaderMaterial.new()
-	gm.shader = LAMP_SHADER
-	glow.material = gm
-	add_child(glow)
-	lamp_mats.append(gm)
-	var t := tex(glass_name) if glass_name != "" else null
-	if t:
-		var glass := Sprite2D.new()
-		glass.texture = t
-		glass.centered = false
-		glass.position = glass_at
-		glass.z_index = glass_z
-		glass.material = unshaded()
-		add_child(glass)
-		lamp_glass.append(glass)
+## 一盏夜里会亮的灯：登记一圈光（由最上面的灯光层照到画面上），再加一块自己发亮的贴图。
+func lamp(at: Vector2, radius: float, power := 1.0, hue := WARM) -> Dictionary:
+	var l := {"at": at, "radius": radius, "power": power, "hue": hue, "flicker": 1.0}
+	lamps.append(l)
+	return l
+
+
+func glass(name_key: String, at: Vector2, z: int, flip := false) -> Sprite2D:
+	var t := tex(name_key)
+	if t == null:
+		return null
+	var g := Sprite2D.new()
+	g.texture = t
+	g.centered = false
+	g.flip_h = flip
+	g.position = at
+	g.z_index = z
+	g.material = unshaded()
+	add_child(g)
+	lamp_glass.append(g)
+	return g
 
 
 func set_lamps(night: float) -> void:
-	var lamp_level := clampf(night * 1.6 - 0.3, 0.0, 1.0)
-	for m in lamp_mats:
-		m.set_shader_parameter("strength", lamp_level)
+	lamp_level = clampf(night * 1.6 - 0.3, 0.0, 1.0)
 	for g in lamp_glass:
 		g.visible = lamp_level > 0.05
+		g.modulate.a = lamp_level
+
+
+# --- 萤火虫 -------------------------------------------------------------------
+
+func _build_fireflies() -> void:
+	fireflies = CPUParticles2D.new()
+	var img := Image.create(9, 9, false, Image.FORMAT_RGBA8)       # 中间一点亮，外面一圈很淡的光
+	for y in range(9):
+		for x in range(9):
+			var r := Vector2(x - 4, y - 4).length()
+			img.set_pixel(x, y, Color("fff3b0") if r < 0.5 else (Color(0.95, 0.90, 0.40, 0.55) if r < 1.2 else Color(0.80, 0.88, 0.35, 0.20 if r < 2.6 else (0.08 if r < 4.2 else 0.0))))
+	fireflies.texture = ImageTexture.create_from_image(img)
+	fireflies.amount = 46
+	fireflies.lifetime = 8.0
+	fireflies.preprocess = 8.0
+	fireflies.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fireflies.position = Vector2(640, 470)
+	fireflies.emission_rect_extents = Vector2(560, 120)
+	fireflies.gravity = Vector2.ZERO
+	fireflies.spread = 180.0
+	fireflies.initial_velocity_min = 1.5
+	fireflies.initial_velocity_max = 5.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	ramp.add_point(0.2, Color(1, 1, 1, 1))
+	ramp.add_point(0.45, Color(1, 1, 1, 0))
+	ramp.add_point(0.6, Color(1, 1, 1, 1))
+	ramp.add_point(0.85, Color(1, 1, 1, 1))
+	fireflies.color_ramp = ramp
+	var un := CanvasItemMaterial.new()
+	un.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	un.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	fireflies.material = un
+	fireflies.z_index = 800
+	add_child(fireflies)
 
 
 # --- 碰撞 ---------------------------------------------------------------------
@@ -135,14 +174,29 @@ func snap_camera() -> void:
 
 
 func _clamp_view(p: Vector2) -> Vector2:
-	return Vector2(clampf(p.x, 320, SIZE.x - 320), clampf(p.y, 180, SIZE.y - 180))
+	var h: Vector2 = (game.view / 2.0).floor()
+	# 地方比镜头还小（小屋里）就居中，四周留黑
+	return Vector2(
+		clampf(p.x, h.x, SIZE.x - h.x) if SIZE.x > h.x * 2.0 else SIZE.x / 2.0,
+		clampf(p.y, h.y, SIZE.y - h.y) if SIZE.y > h.y * 2.0 else SIZE.y / 2.0)
 
 
 func camera_speed() -> float:
 	return 5.0
 
 
+## 人走到大树后面，树就淡下去，看得见人在哪儿。
+func _part_leaves(delta: float) -> void:
+	var hp: Vector2 = game.hero.position
+	for s in see_through:
+		var size: Vector2 = s.texture.get_size()
+		var crown := Rect2(s.position + s.offset, size * Vector2(1.0, 0.86)).grow(-6.0)
+		var hidden := hp.y < s.position.y and crown.intersects(Rect2(hp + Vector2(-12, -62), Vector2(24, 60)))
+		s.modulate.a = move_toward(s.modulate.a, 0.42 if hidden else 1.0, delta * 3.0)
+
+
 func update_camera(delta: float) -> void:
+	_part_leaves(delta)
 	_cam_pos = _cam_pos.lerp(_clamp_view(camera_target()), 1.0 - exp(-delta * camera_speed()))
 	camera.position = _cam_pos.round()
 

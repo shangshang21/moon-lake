@@ -6,19 +6,22 @@ extends Node2D
 
 const FONTS := preload("res://village/ui/fonts.gd")
 const STICK_R := 26.0
-const ACT := Vector2(594, 298)
 const ACT_R := 22.0
-const BOOK := Rect2(570, 35, 30, 16)      # 叠在钟盘的日期签下面，像第三张小签
 const PAPER := Color("f6eedb")
 const INK := Color("241f2c")
 
 var game: Node
+var ACT: Vector2:                          # 互动钮贴着右下角
+	get: return game.view - Vector2(46, 62)
+var BOOK: Rect2:                           # 叠在钟盘的日期签下面，像第三张小签
+	get: return Rect2(game.view.x - 70, 35, 30, 16)
 var active := false
 var _stick := -1
 var _origin := Vector2.ZERO
 var _pos := Vector2.ZERO
 var _act_down := false
-var _hint := Vector2(70, 292)
+var _hint: Vector2:
+	get: return Vector2(62, game.view.y - 68)
 var _hint_a := 1.0                         # 左下的提示圈：用过一次摇杆就慢慢淡掉
 
 
@@ -48,7 +51,7 @@ func _input(event: InputEvent) -> void:
 				_done()
 				return
 			if book_open:
-				_key(KEY_LEFT if p.x < 320 else KEY_RIGHT)
+				_key(KEY_LEFT if p.x < game.view.x / 2.0 else KEY_RIGHT)
 				_done()
 				return
 			if p.distance_to(ACT) < ACT_R + 8 and _act_visible():
@@ -64,7 +67,7 @@ func _input(event: InputEvent) -> void:
 						game.hotbar.select(i)
 						_done()
 						return
-			if p.x < 320 and _stick == -1:
+			if p.x < game.view.x / 2.0 and _stick == -1:
 				_stick = event.index
 				_origin = p
 				_pos = p

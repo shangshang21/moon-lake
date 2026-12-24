@@ -24,6 +24,17 @@ window/size/window_height_override=720
 window/stretch/mode="viewport"
 window/stretch/scale_mode="integer"
 
+[shader_globals]
+
+moon_rim={
+"type": "float",
+"value": 0.0
+}
+rim_color={
+"type": "color",
+"value": Color(0.60, 0.72, 1, 1)
+}
+
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
