@@ -11,6 +11,9 @@ static func snowy(qa: Dictionary) -> bool:
 		var q = JavaScriptBridge.eval("new URLSearchParams(location.search).get('snow')||''", true)
 		if q != null and String(q) != "":
 			return String(q) != "0"
+	if qa.has("date"):                                    # 指定了日子，就按那一天算
+		var md := String(qa["date"]).split("-")
+		return snow_day({"month": int(md[0]), "day": int(md[1])})
 	return snow_day(Time.get_date_dict_from_system())
 
 

@@ -3,12 +3,14 @@ extends "res://village/regions/region.gd"
 ## 一屏大小，镜头不动。夜里屋里靠炉火和灯照亮，月光从两扇窗斜斜落在地板上。
 
 const ART := "res://village/art/inside/"
+const HEARTH := preload("res://village/core/hearth.gd")
 const MOON_COLOR := Vector3(0.62, 0.74, 1.0)
 
 var fire: Sprite2D
 var fire_light: Dictionary
 var moon_mats: Array[ShaderMaterial] = []
 var night_glass: Sprite2D
+var kettle: CPUParticles2D             # 灶上那把壶冒的热气：做饭的时候才有
 var seated_time := 0.0
 var _fire_t := 0.0
 
@@ -69,7 +71,44 @@ func _ready() -> void:
 		var s := place(key, Vector2(at[0], at[1]))
 		if s:
 			s.z_index = 99
+	_build_kettle()
 	_build_collision()
+
+
+func _build_kettle() -> void:
+	kettle = CPUParticles2D.new()
+	var img := Image.create(5, 5, false, Image.FORMAT_RGBA8)
+	for y in 5:
+		for x in 5:
+			if Vector2(x - 2, y - 2).length() < 2.3:
+				img.set_pixel(x, y, Color("fbf4ec") if x + y < 5 else Color("dccfd0"))
+	kettle.texture = ImageTexture.create_from_image(img)
+	kettle.amount = 12
+	kettle.lifetime = 1.9
+	kettle.position = Vector2(515, 67)
+	kettle.direction = Vector2(-0.3, -1)
+	kettle.spread = 9.0
+	kettle.initial_velocity_min = 11.0
+	kettle.initial_velocity_max = 17.0
+	kettle.gravity = Vector2(3, -3)
+	kettle.fixed_fps = 12
+	var grow := Curve.new()
+	grow.max_value = 2.0
+	grow.add_point(Vector2(0, 0.4))
+	grow.add_point(Vector2(1, 2.0))
+	kettle.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.8))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	kettle.color_ramp = ramp
+	kettle.z_index = 102
+	kettle.preprocess = 2.0
+	kettle.emitting = cooking() > 0.1
+	add_child(kettle)
+
+
+func cooking() -> float:
+	return HEARTH.cooking("home", game.clock.hour, game.clock.day)
 
 
 func _build_collision() -> void:
@@ -92,6 +131,8 @@ func tint(hour: float) -> Color:
 
 
 func set_time(_hour: float, night: float) -> void:
+	kettle.emitting = cooking() > 0.1
+	fire_light["power"] = lerpf(0.66, 0.90, HEARTH.level("home", game.clock.hour, game.clock.day, game.nature.temp))
 	set_lamps(maxf(night, 0.36))           # 白天炉火和灯也亮着一点
 	night_glass.visible = night > 0.5
 	for m in moon_mats:
@@ -186,4 +227,7 @@ func idle_spots(night: bool) -> Array:
 		S.call(560, 332, 2, "reach", "", 2.2),                              # 给盆栽浇水
 
 	]
+	if cooking() > 0.3:                                                     # 饭点：她多半在灶台边看着火
+		for k in 5:
+			out.append(S.call(540, 156, 1, "reach", ["note", "", "heart"][k % 3], 5.0))
 	return out.filter(func(s): return s != null and not (winter and s["emote"] == "flower"))      # 冬天没有花可闻

@@ -262,13 +262,15 @@ func _parse_args() -> void:
 func _parse_url() -> void:
 	if not OS.has_feature("web"):
 		return
-	for key in ["sky", "hour", "date"]:
+	for key in ["sky", "hour", "date", "region"]:
 		var v := String(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s')||''" % key, true)))
 		if v == "" or v == "<null>" or v == "null":
 			continue
 		if key == "sky" and not NATURE.KINDS.has(v):
 			continue
 		if key == "date" and v.split("-").size() != 2:
+			continue
+		if key == "region" and not REGIONS.has(v):
 			continue
 		qa[key] = v
 		qa["music"] = true

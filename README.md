@@ -46,6 +46,7 @@ https://shangshang21.github.io/moon-lake/play/
 - 水洼里真的照得见东西：房子、树、亮着的窗、走过去的人。雨点打下来就碎
 - 脚印要等新雪盖住，或者雪化了才没。总走的地方会踩出一条路
 - 摆设都是实的：每件东西脚底下占多大一块，直接从它自己的图里量，不靠手写。只有花草能走过去，会被拨开，刮风也会弯
+- 烟囱到了饭点冒炊烟：没风往上走，刮风贴着屋顶跑，下雨压得低，天冷又浓又长。屋里那时候灶上的水壶也开着
 - 狗自己拿主意：打盹、四处闻、刨雪、淋湿了甩毛，天黑回窝。人走过来它会让路，走远了它会追上来，站到跟前按 E 可以摸摸它
 - 同伴不是跟班：陪一段路，就去忙自己的。晾衣服、看水、逗狗、一个人坐一会儿；走远了会跟上来，手上有事就晚几步
 - 每次改完，`tools/test/bump_check.gd` 会把每件东西从八个方向撞一遍，`dog_check.gd` 让人带着狗乱走几分钟，看有没有挡路和走丢
@@ -55,6 +56,10 @@ https://shangshang21.github.io/moon-lake/play/
 想直接看某种天气，网址后面加 `?sky=storm`（还有 rain、snow、heavy_snow、fog、cloudy、clear）。这样打开不会动你的存档：
 
 https://shangshang21.github.io/moon-lake/play/?sky=storm
+
+还能指定日子、钟点和地方，比如四月傍晚的小院，正好赶上做晚饭：
+
+https://shangshang21.github.io/moon-lake/play/?region=yard&date=4-20&hour=17.6
 
 ![雨夜，窗光拖在湿地上](docs/rain-night.png)
 

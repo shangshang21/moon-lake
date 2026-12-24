@@ -1,11 +1,13 @@
 extends "res://village/regions/region.gd"
 ## 庭院：两个人的小屋、菜园、水井、晾衣绳。北边篱笆门出去是通往月见湖的小路。
-## 夜里两扇窗和阁楼小窗透出暖光，门边的小灯亮着，烟囱冒烟。
+## 夜里两扇窗和阁楼小窗透出暖光，门边的小灯亮着，到了饭点烟囱冒烟。
 
 const ART := "res://village/art/yard/"
 
-var smoke: CPUParticles2D
-var _smoke: CPUParticles2D
+const CHIMNEY := preload("res://village/regions/chimney.gd")
+const HEARTH := preload("res://village/core/hearth.gd")
+
+var smoke: ColorRect
 
 
 func _ready() -> void:
@@ -33,37 +35,15 @@ func _build_cottage() -> void:
 		lamp(top_left + Vector2(wx, 196), 84.0, 0.95)
 	lamp(top_left + Vector2(150, 214), 150.0, 0.85)
 	lamp(top_left + Vector2(131, 100), 40.0, 0.35)
-	# 烟囱的烟：一团团慢慢往上飘，越飘越大越淡
-	smoke = CPUParticles2D.new()
-	var img := Image.create(9, 9, false, Image.FORMAT_RGBA8)
-	for y in range(9):
-		for x in range(9):
-			var r := Vector2(x - 4, y - 4).length()
-			if r < 4.3:
-				img.set_pixel(x, y, Color("e6dfe4") if x + y < 8 and r < 3.4 else Color("bdb3c4"))
-	smoke.texture = ImageTexture.create_from_image(img)
-	var grow := Curve.new()
-	grow.max_value = 2.0
-	grow.add_point(Vector2(0, 0.45))
-	grow.add_point(Vector2(1, 1.7))
-	smoke.scale_amount_curve = grow
-	smoke.amount = 9
-	smoke.lifetime = 4.0
-	smoke.preprocess = 4.0
-	smoke.position = top_left + Vector2(208, 6)
-	smoke.direction = Vector2(0.25, -1)
-	smoke.spread = 12.0
-	smoke.initial_velocity_min = 8.0
-	smoke.initial_velocity_max = 12.0
-	smoke.gravity = Vector2(3, 0)
-	smoke.fixed_fps = 12
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0.62))
-	ramp.set_color(1, Color(1, 1, 1, 0))
-	smoke.color_ramp = ramp
-	smoke.z_index = 1500
-	_smoke = smoke
+	smoke = CHIMNEY.new()
+	smoke.setup(game, top_left + Vector2(208, 8))
+	_tend_fire()
+	smoke.warm_up()
 	add_child(smoke)
+
+
+func _tend_fire() -> void:
+	smoke.level = HEARTH.level("home", game.clock.hour, game.clock.day, game.nature.temp)
 
 
 func _build_fence() -> void:
@@ -150,13 +130,13 @@ func _build_collision() -> void:
 func camera_target() -> Vector2:
 	var hp: Vector2 = game.hero.position
 	var follow := hp + Vector2(0, -28)
-	var house := Vector2(layout["cottage"][0], 250)
+	var house := Vector2(layout["cottage"][0], 214)            # 烟囱上头留出一截天，看得见烟
 	var w := clampf((hp.y - 430.0) / 120.0, 0.0, 1.0)
 	var wx := clampf((absf(hp.x - house.x) - 160.0) / 160.0, 0.0, 1.0)
 	var k := maxf(w, wx)
 	var c := house.lerp(follow, k)
 	# 窄屏也不能让人走出画面：镜头再怎么照顾房子，人离边上至少留 56 像素
-	var room: Vector2 = (game.view / 2.0 - Vector2(56, 96)).max(Vector2(8, 8))
+	var room: Vector2 = (game.view / 2.0 - Vector2(56, 68)).max(Vector2(8, 8))
 	return Vector2(clampf(c.x, hp.x - room.x, hp.x + room.x), clampf(c.y, follow.y - room.y, follow.y + room.y))
 
 
@@ -351,8 +331,7 @@ func farm_demo() -> void:
 func set_time(_hour: float, night: float) -> void:
 	set_lamps(night)
 	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.drops < 0.1
-	if _smoke:                                       # 炊烟跟着风歪
-		_smoke.gravity = Vector2(1.0 + game.nature.wind * 22.0, 0)
+	_tend_fire()
 	fireflies.emitting = night > 0.6 and warm
 	fireflies.visible = night > 0.3 and warm
 
