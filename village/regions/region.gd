@@ -486,6 +486,82 @@ func world_edges() -> void:
 		body(rect_pts(e))
 
 
+# --- 认路 ---------------------------------------------------------------------
+## 她和狗要自己走去别处，得绕得开东西：把这块地方打成 10 像素一格，哪儿能站先量好，再找最短的走法。
+
+const STEP := 10.0
+var _grid: AStarGrid2D
+
+
+## 这儿站不站得下。mask 1 只看东西和墙，3 连人也算。
+func roomy(p: Vector2, mask := 1, size := Vector2(30, 10)) -> bool:
+	var q := PhysicsShapeQueryParameters2D.new()
+	var r := RectangleShape2D.new()
+	r.size = size
+	q.shape = r
+	q.transform = Transform2D(0.0, p + Vector2(0, -4))
+	q.collision_mask = mask
+	q.exclude = [game.hero.get_rid()] if mask == 1 else []
+	return Rect2(Vector2.ZERO, SIZE).has_point(p) and get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+func open_between(a: Vector2, b: Vector2) -> bool:
+	for off in [Vector2(-9, -3), Vector2(9, -3), Vector2(0, -7), Vector2(0, -1)]:
+		var q := PhysicsRayQueryParameters2D.create(a + off, b + off, 1, [game.hero.get_rid()])
+		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
+			return false
+	return true
+
+
+func find_way(from: Vector2, to: Vector2, crowd: Array, careful := false) -> Array:
+	if not careful and open_between(from, to):
+		return [to]
+	if _grid == null:
+		_grid = AStarGrid2D.new()
+		_grid.region = Rect2i(Vector2i.ZERO, Vector2i((Vector2(SIZE) / STEP).ceil()))
+		_grid.cell_size = Vector2(STEP, STEP)
+		_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+		_grid.update()
+		for y in _grid.region.size.y:
+			for x in _grid.region.size.x:
+				if not roomy(Vector2(x, y) * STEP, 1, Vector2(22, 9)):
+					_grid.set_point_solid(Vector2i(x, y))
+	var a := _open_cell(from)
+	var b := _open_cell(to)
+	if a.x < 0 or b.x < 0:
+		return []
+	var heavy: Array = []                 # 人站着的地方也绕开，别硬挤
+	for who in crowd:
+		var c := Vector2i((who.position / STEP).round())
+		for y in range(-1, 2):
+			for x in range(-3, 4):
+				var q := c + Vector2i(x, y)
+				if _grid.is_in_boundsv(q) and who.position.distance_to(to) > 40.0:
+					_grid.set_point_weight_scale(q, 25.0)
+					heavy.append(q)
+	var out: Array = Array(_grid.get_point_path(a, b))
+	for q in heavy:
+		_grid.set_point_weight_scale(q, 1.0)
+	if out.is_empty():
+		return []
+	while not careful and out.size() > 2 and open_between(from, out[1]):     # 头几步能抄直的就抄直的
+		out.pop_front()
+	if open_between(out[-1], to):
+		out.append(to)
+	return out
+
+
+func _open_cell(p: Vector2) -> Vector2i:
+	var c := Vector2i((p / STEP).round())
+	for r in 4:
+		for y in range(-r, r + 1):
+			for x in range(-r, r + 1):
+				var q := c + Vector2i(x, y)
+				if maxi(absi(x), absi(y)) == r and _grid.is_in_boundsv(q) and not _grid.is_point_solid(q):
+					return q
+	return Vector2i(-1, -1)
+
+
 # --- 镜头 -----------------------------------------------------------------------
 
 func camera_target() -> Vector2:
@@ -562,8 +638,7 @@ func enter(from: String) -> void:
 	game.hero.stand(Vector2(e[0], e[1]))
 	game.hero.facing = face
 	var behind := Vector2(-26, 10) if face == 1 else (Vector2(-26, -10) if face == 0 else Vector2(-24, 4))
-	game.partner.stand(Vector2(e[0], e[1]) + behind)
-	game.partner.facing = face
+	game.partner.follow_in(Vector2(e[0], e[1]), Vector2(e[0], e[1]) + behind, face, from == "")
 	(game.hero.get("_trail") as Array).clear()
 	prompt = Sprite2D.new()
 	prompt.texture = load("res://village/art/ui/key_e.png")

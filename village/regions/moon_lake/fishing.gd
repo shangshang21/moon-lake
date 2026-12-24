@@ -88,9 +88,7 @@ func start() -> void:
 	game.hero.use_pose()
 	_t = 0.0
 	bob_at = (game.hero.position + Vector2(randf_range(-10, 10), -112)).round()
-	# 她站到旁边一起看浮漂
-	game.partner.stand(game.hero.position + Vector2(22, 2))
-	game.partner.facing = game.partner.Facing.UP
+	game.partner.watch_with(game.hero.position + Vector2(22, 2))      # 她要是在附近，就过来一起看浮漂
 	rod.visible = true
 	game.sfx("cast", -3.0)
 

@@ -29,9 +29,8 @@ var frozen := false
 var _work_t := 0.0
 var _work_kind := ""                  # 钓鱼、看卡片的时候站着不动   # 演示和过场用：按顺序走到这些点
 ## 她自己找事做：主角站着不动一会儿，她就去附近做点小事（闻花、摸狗、看水、哼着歌晾衣服），
-## 他一迈步就放下手里的事跟上来。地点由各区域的 idle_spots() 给。
+## 他走远了，她做完手里的事再跟上来。地点由各区域的 idle_spots() 给。
 var errand := {}
-var _idle_t := 0.0
 var _errand_t := 0.0
 var _stuck_t := 0.0
 var _last_spot := Vector2.INF
@@ -95,12 +94,15 @@ func _set_frame(row: int, col: int, flip := false) -> void:
 
 func _physics_process(delta: float) -> void:
 	heading = Vector2.ZERO
+	if _late != 0.0:
+		_enter_late(delta)
+		return
+	if not controlled and is_instance_valid(leader):
+		_think(delta)
 	if seated:
 		velocity = Vector2.ZERO
 		_animate(delta, Vector2.ZERO)
 		return
-	if not controlled and is_instance_valid(leader):
-		_think(delta)
 	var dir := Vector2.ZERO
 	if not auto_path.is_empty():
 		var d := auto_path[0] - position
@@ -122,7 +124,7 @@ func _physics_process(delta: float) -> void:
 		dir = Vector2.ZERO
 	elif is_instance_valid(leader):
 		dir = _follow()
-	var speed := SPEED * (0.62 if not errand.is_empty() else 1.0)   # 去做小事时慢慢走
+	var speed := SPEED * (0.66 if not errand.is_empty() else (_hurry if not controlled and not auto_path.is_empty() else 1.0))   # 去做小事时慢慢走
 	heading = dir.normalized()
 	velocity = dir.normalized() * speed if dir != Vector2.ZERO else Vector2.ZERO
 	move_and_slide()
@@ -134,106 +136,211 @@ func _physics_process(delta: float) -> void:
 			_trail.pop_front()
 
 
+## 她有自己的日子：陪他走一段，然后想去哪儿就去哪儿。他走远了，她把手上的事做完再来；
+## 有时候慢悠悠地来，有时候跑两步。他要是停在那儿不走，她也不会杵在旁边。
+var company := 8.0                     # 还想陪他走多久（秒），用完了就去忙自己的
+var _calls := 0.0                      # 他走远多久了
+var _look := 0.0
+var _hurry := 1.0
+var _late := 0.0                       # 他先进门了，她还要过多久才跟进来
+var _door := Vector2.ZERO
+var _beside := Vector2.ZERO
+var _seat_wait := false                # 正走过去要和他一起坐下
+const FAR := 235.0
+
+
 func _think(delta: float) -> void:
 	var game := get_tree().current_scene
-	var ui_open: bool = get_tree().root.has_meta("ui_open") and get_tree().root.get_meta("ui_open")
-	if leader.velocity.length() > 1.0 or leader.seated or leader.frozen or ui_open or game == null:
-		if not errand.is_empty():
-			cancel_errand()
-		elif not auto_path.is_empty() and leader.velocity.length() > 1.0:
-			auto_path.clear()                  # 正往他身边走，他又动了：直接跟上
-		_idle_t = minf(_idle_t, 0.0)
+	if game == null or not is_instance_valid(game.region) or _late > 0.0:
 		return
-	if errand.is_empty():
-		_idle_t += delta
-		if _idle_t > 5.0:
-			_idle_t = 0.0
-			_start_errand(game)
+	if get_tree().root.has_meta("ui_open") and get_tree().root.get_meta("ui_open"):
 		return
-	if errand["state"] == "go":
-		if not auto_path.is_empty():
-			# 走不过去（被东西挡住）就算了，过一会儿再找别的事
-			_stuck_t = _stuck_t + delta if velocity.length() < 0.1 or get_real_velocity().length() < 8.0 else 0.0
-			if _stuck_t > 0.6:
-				cancel_errand()
-				_idle_t = -3.0
+	var gap := position.distance_to(leader.position)
+	if _seat_wait:
+		if auto_path.is_empty():
+			_seat_wait = false
+			if leader.seated:
+				sit(_beside)
+		return
+	if leader.seated:
+		return
+	if not errand.is_empty():
+		_calls = _calls + delta if gap > FAR else 0.0
+		if errand["state"] == "go":
+			_stuck_t = _stuck_t + delta if not auto_path.is_empty() and get_real_velocity().length() < 8.0 else 0.0
+			if _stuck_t > 0.8 or _calls > 1.5:      # 走不过去，或者他已经走没影了：算了
+				_finish(gap)
+			elif auto_path.is_empty():
+				_begin(game)
 			return
-		errand["state"] = "do"
-		facing = errand["face"]
-		_errand_t = float(errand["dur"])
-		if errand["pose"] in ["bend", "pet"]:
-			work(errand["pose"], _errand_t * 0.7)
-		if errand["emote"] != "":
-			_show_emote(errand["emote"])
+		_errand_t -= delta
+		if _errand_t <= 0.0 or _calls > errand["patience"]:
+			_finish(gap)
+		return
+	if not auto_path.is_empty():              # 正往他那儿走
+		_stuck_t = _stuck_t + delta if get_real_velocity().length() < 8.0 else 0.0
+		if _stuck_t > 0.8 or gap < 40.0 or auto_path[-1].distance_to(leader.position) > 90.0:
+			auto_path.clear()
+			_stuck_t = 0.0
+		return
+	company -= delta * (1.0 if leader.heading != Vector2.ZERO else 2.4)
+	if company <= 0.0 and gap < FAR:
+		_start_errand(game)
+		company = randf_range(4.0, 9.0) if errand.is_empty() else randf_range(7.0, 20.0)
+	elif gap > (90.0 if leader.heading != Vector2.ZERO else 170.0):
+		_come(game, gap)
+	elif leader.heading == Vector2.ZERO:       # 两个人都站着：东张西望，看看他，看看狗
+		_look -= delta
+		if _look <= 0.0:
+			_look = randf_range(1.6, 4.5)
+			var to: Vector2 = (leader.position if randf() < 0.5 else (game.dog.position if randf() < 0.6 else position + Vector2.from_angle(randf() * TAU))) - position
+			facing = (Facing.RIGHT if to.x > 0 else Facing.LEFT) if absf(to.x) > absf(to.y) else (Facing.DOWN if to.y > 0 else Facing.UP)
+
+
+func _come(game: Node, gap: float) -> void:
+	var side := Vector2(28.0 if position.x > leader.position.x else -28.0, randf_range(-4.0, 8.0))
+	var way: Array = game.region.find_way(position, leader.position + side, [], false)
+	if way.is_empty():
+		way = game.region.find_way(position, leader.position, [], false)
+	_hurry = 1.28 if gap > 200.0 else 1.05
+	_stuck_t = 0.0
+	auto_path.assign(way)
+
+
+func _finish(gap: float) -> void:
+	var sat := seated
+	var back: Vector2 = errand.get("stand", position)
+	cancel_errand()
+	if sat:
+		stand(back)
+	_calls = 0.0
+	if gap > 170.0:
+		_come(get_tree().current_scene, gap)
+	elif randf() < 0.55:                         # 不急着回去，顺路再逛一处
+		company = randf_range(0.4, 2.0)
+
+
+func _begin(game: Node) -> void:
+	errand["state"] = "do"
+	facing = errand["face"]
+	_errand_t = float(errand["dur"])
+	match String(errand["pose"]):
+		"bend":
+			work("bend", _errand_t * 0.7)
+		"pet":
+			work("pet", _errand_t * 0.7)
+			if errand.has("dog"):
+				if game.dog.position.distance_to(position) > 44.0 or game.dog.state == "go":
+					_work_t = 0.0             # 走到跟前，狗已经跑开了
+					_errand_t = 0.6
+					return
+				var d: Vector2 = game.dog.position - position
+				facing = Facing.RIGHT if d.x > 0 else Facing.LEFT
+				game.dog.enjoy(self, _errand_t * 0.7)
+		"sit":
+			sit(errand["seat"])
+	if errand["emote"] != "":
+		_show_emote(errand["emote"])
+		if position.distance_to(leader.position) < 260.0:
 			game.sfx("select", -16.0, 0.2)
-		return
-	_errand_t -= delta
-	if _errand_t <= 0.0:
-		cancel_errand()
-		_idle_t = -randf_range(3.0, 7.0)
-		_walk_back()
-
-
-## 做完了走回他身边，站在他旁边，不叠在他身上。
-func _walk_back() -> void:
-	var space := get_world_2d().direct_space_state
-	var near := -1.0 if position.x < leader.position.x else 1.0
-	for side in [near, -near]:
-		var p: Vector2 = leader.position + Vector2(24.0 * side, 2.0)
-		var q := PhysicsRayQueryParameters2D.create(position + Vector2(0, -3), p + Vector2(0, -3), 1, [get_rid(), leader.get_rid()])
-		if space.intersect_ray(q).is_empty():
-			auto_path.assign([p])
-			return
 
 
 func _start_errand(game: Node) -> void:
 	if not is_instance_valid(game.region) or not game.region.has_method("idle_spots"):
 		return
-	var night := false
-	if game.has_method("is_night"):
-		night = game.is_night()
-	var space := get_world_2d().direct_space_state
+	var spots: Array = game.region.idle_spots(game.is_night())
+	if game.region.has_method("own_seat"):
+		spots.append(game.region.own_seat())
+	var d: CharacterBody2D = game.dog
+	if d.visible and d.joined and not d.in_bed and d.state != "go" and d.position.distance_to(leader.position) > 34.0:
+		var off := Vector2(-30.0 if position.x < d.position.x else 30.0, 2.0)
+		if game.region.roomy(d.position + off):
+			spots.append({"pos": d.position + off, "face": 2 if off.x < 0 else 3, "pose": "pet", "emote": "heart", "dur": 3.4, "dog": true})
 	var options := []
-	for spot in game.region.idle_spots(night):
+	for spot in spots:
 		var p: Vector2 = spot["pos"]
-		if p.distance_to(leader.position) > 210.0 or p.distance_to(position) < 10.0 or p.distance_to(_last_spot) < 4.0:
+		if p.distance_to(leader.position) > FAR + 60.0 or p.distance_to(position) < 10.0 or p.distance_to(_last_spot) < 4.0 or p.distance_to(leader.position) < 22.0:
 			continue
-		var route := _route(space, p)
-		if route.is_empty():
+		options.append(spot)
+	options.shuffle()
+	if game.qa.has("errand") and not options.is_empty():       # 测试用：--errand=0 指定第几个地方
+		options = [spots[clampi(int(game.qa["errand"]), 0, spots.size() - 1)]]
+	for spot in options:
+		var way: Array = game.region.find_way(position, spot["pos"], [leader], false)
+		if way.is_empty() or (way[-1] as Vector2).distance_to(spot["pos"]) > 14.0:
 			continue
-		var opt: Dictionary = spot.duplicate()
-		opt["route"] = route
-		options.append(opt)
-	if options.is_empty():
+		errand = spot.duplicate()
+		errand["state"] = "go"
+		errand["patience"] = randf_range(0.6, 4.0)             # 他走远了，她还肯磨蹭几秒
+		_last_spot = spot["pos"]
+		_stuck_t = 0.0
+		_calls = 0.0
+		auto_path.assign(way)
 		return
-	var pick: int = randi() % options.size()
-	if game.qa.has("errand"):                    # 测试用：--errand=0 指定第几个地方
-		pick = clampi(int(game.qa["errand"]), 0, options.size() - 1)
-	errand = options[pick]
-	errand["state"] = "go"
-	_last_spot = errand["pos"]
+
+
+func watch_with(at: Vector2) -> void:
+	if position.distance_to(at) > 110.0 or _late > 0.0:
+		return
+	var way: Array = get_tree().current_scene.region.find_way(position, at, [], false)
+	if way.is_empty():
+		return
+	cancel_errand()
+	errand = {"pos": at, "face": Facing.UP, "pose": "look", "emote": "", "dur": 9.0, "state": "go", "patience": 1.0}
 	_stuck_t = 0.0
-	auto_path.assign(errand["route"])
+	auto_path.assign(way)
 
 
-## 去那儿怎么走：能直走就直走，不然试试先横着再竖着（或反过来）绕开沙发桌子。
-func _route(space: PhysicsDirectSpaceState2D, p: Vector2) -> Array:
-	if _clear(space, position, p):
-		return [p]
-	for mid in [Vector2(p.x, position.y), Vector2(position.x, p.y)]:
-		if _clear(space, position, mid) and _clear(space, mid, p):
-			return [mid, p]
-	return []
+## 换地方：他先进门，她在后面。手上正忙着的，做完了再来。
+func follow_in(door: Vector2, beside: Vector2, face: int, at_once: bool) -> void:
+	var busy := not errand.is_empty()
+	cancel_errand()
+	seated = false
+	stand(beside)
+	facing = face as Facing
+	company = randf_range(3.0, 9.0)
+	_seat_wait = false
+	_late = 0.0
+	visible = true
+	collision_layer = 1 if controlled else 2
+	if at_once or controlled:
+		return
+	_door = door
+	_late = randf_range(4.0, 9.0) if busy else randf_range(0.5, 1.4)
+	visible = false
+	collision_layer = 0
 
 
-func _clear(space: PhysicsDirectSpaceState2D, a: Vector2, b: Vector2) -> bool:
-	# 用脚下这么宽的一条去探，左右各偏 6px 各探一次
-	for dx in [-6.0, 6.0]:
-		var off := Vector2(dx, -3) if absf(b.y - a.y) > absf(b.x - a.x) else Vector2(0, -3 + dx * 0.4)
-		var q := PhysicsRayQueryParameters2D.create(a + off, b + off, 1, [get_rid(), leader.get_rid()])
-		if not space.intersect_ray(q).is_empty():
-			return false
-	return true
+func _enter_late(delta: float) -> void:
+	_late -= delta
+	if _late > 0.0 or (leader.position.distance_to(_door) < 16.0 and _late > -1.0):
+		return
+	_late = 0.0
+	appear(_door + (Vector2.ZERO if leader.position.distance_to(_door) > 16.0 else Vector2(-24, 6)))
+
+
+func appear(at: Vector2) -> void:
+	_late = 0.0
+	visible = true
+	collision_layer = 2
+	position = at
+	modulate.a = 0.0
+	create_tween().tween_property(self, "modulate:a", 1.0, 0.25)
+
+
+## 他坐下了：她在旁边就一起坐，离得远就走过来再坐。
+func join_seat(at: Vector2, stand_at: Vector2) -> void:
+	var game := get_tree().current_scene
+	if _late > 0.0:
+		appear(_door)
+	cancel_errand()
+	if seated or position.distance_to(stand_at) < 46.0 or game.qa.has("sit") or game.qa.has("demo"):
+		sit(at)
+		return
+	_beside = at
+	_seat_wait = true
+	_hurry = 1.1
+	auto_path.assign(game.region.find_way(position, stand_at + Vector2(14, 2), [], false))
 
 
 func cancel_errand() -> void:
@@ -267,10 +374,11 @@ func _show_emote(name: String) -> void:
 func _follow() -> Vector2:
 	var trail: Array[Vector2] = leader.get("_trail")
 	var target := leader.position + Vector2(-26, -6)
-	if trail.size() > 16:
-		target = trail[trail.size() - 16]
+	var lag := 24 + int(12.0 * sin(Time.get_ticks_msec() * 0.0004))     # 有时近有时远，不是拴在一根绳上
+	if trail.size() > lag:
+		target = trail[trail.size() - lag]
 	var d := target - position
-	if d.length() < 5.0 or position.distance_to(leader.position) < 28.0:
+	if d.length() < 5.0 or position.distance_to(leader.position) < 30.0 or leader.heading == Vector2.ZERO:
 		return Vector2.ZERO
 	return d
 

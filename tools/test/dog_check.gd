@@ -15,7 +15,8 @@ func _run() -> void:
 	seed(int(game.qa.get("seed", 1)))
 	var bad := 0
 	for id in ["moon_lake", "yard", "cottage", "yard", "moon_lake"]:
-		game.go_to(id, "")
+		game.travel(id, "yard" if id != "yard" else ("lake" if game.region_id == "moon_lake" else "cottage"))
+		await create_timer(0.4).timeout
 		var did := {}
 		var away := 0.0
 		var worst_away := 0.0
@@ -23,6 +24,11 @@ func _run() -> void:
 		var worst_held := 0.0
 		var inside := 0
 		var rest := 0.0
+		var her := {}
+		var her_far := 0.0
+		var her_worst := 0.0
+		var her_gap := 0.0
+		var her_n := 0
 		var hero: CharacterBody2D = game.hero
 		for i in 60 * 100:
 			await physics_frame
@@ -39,6 +45,14 @@ func _run() -> void:
 					if randf() < 0.35 and game.dog.visible:
 						p = game.dog.position + (game.dog.position - hero.position).normalized() * 50.0
 					hero.auto_path.assign([p])
+			var w: CharacterBody2D = game.partner
+			if w.visible:
+				var doing: String = "坐着" if w.seated else ("去" if not w.errand.is_empty() and w.errand["state"] == "go" else (w.errand["pose"] if not w.errand.is_empty() else ("找他" if not w.auto_path.is_empty() else ("陪走" if w.heading != Vector2.ZERO else "站"))))
+				her[doing] = her.get(doing, 0.0) + 1.0 / 60.0
+				her_gap += w.position.distance_to(hero.position)
+				her_n += 1
+				her_far = her_far + 1.0 / 60.0 if w.position.distance_to(hero.position) > 300.0 else 0.0
+				her_worst = maxf(her_worst, her_far)
 			var d: CharacterBody2D = game.dog
 			var moving: bool = hero.heading != Vector2.ZERO and hero.get_real_velocity().length() < 15.0
 			var by_dog := false
@@ -58,10 +72,18 @@ func _run() -> void:
 				q.position = d.position + Vector2(0, -4)
 				q.collision_mask = 1
 				q.exclude = [hero.get_rid()]
-				inside += int(not d.get_world_2d().direct_space_state.intersect_point(q, 1).is_empty())
+				var hit := d.get_world_2d().direct_space_state.intersect_point(q, 1)
+				if not hit.is_empty():
+					inside += 1
+					if inside == 1:
+						print("   卡住的地方 ", d.position, " ", d.state, " 他在 ", hero.position)
 		for k in did:
 			did[k] = snappedf(did[k], 0.1)
 		print(id, " 挡路最久 ", snappedf(worst_held, 0.01), " 秒，离开最久 ", snappedf(worst_away, 0.1), " 秒，卡进东西里 ", inside, " 次，做了 ", did)
+		for k in her:
+			her[k] = snappedf(her[k], 0.1)
+		print("   她：平均离他 ", int(her_gap / maxf(1.0, her_n)), " 像素，离太远最久 ", snappedf(her_worst, 0.1), " 秒，", her)
+		bad += int(her_worst > 16.0)
 		bad += int(worst_held > 1.6) + int(worst_away > 9.0) + int(inside > 0)
 	print("有问题 ", bad)
 	quit(1 if bad else 0)

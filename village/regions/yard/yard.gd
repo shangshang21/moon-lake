@@ -403,4 +403,8 @@ func idle_spots(night: bool) -> Array:
 		S.call(1060, 300, 1, "look", "sparkle" if night else "note", 3.0),   # 在大树底下站一会儿
 
 	]
-	return out.filter(func(s): return s != null)
+	if winter and game.nature.thaw < 17.0:
+		out.append(S.call(648, 376, 2, "reach", "heart", 3.0))
+	if winter and game.nature.festive():
+		out.append(S.call(560, 394, 2, "look", "sparkle", 3.4))             # 看树上的小灯
+	return out.filter(func(s): return s != null and not (winter and s["emote"] == "flower"))      # 冬天没有花可闻

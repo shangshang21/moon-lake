@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 	fire_light["flicker"] = 1.0 + sin(_fire_t * 7.0) * 0.05 + sin(_fire_t * 13.0) * 0.03
 	if game.hero.seated:
 		seated_time += delta
-		if seated_time > 4.0 and not game.partner.leaning:
+		if seated_time > 4.0 and game.partner.seated and not game.partner.leaning:
 			game.partner.leaning = true
 			game.hero.leaning = true
 		prompt.visible = false
@@ -138,7 +138,7 @@ func _nearest() -> String:
 func sit_together() -> void:
 	var s: Dictionary = layout["seat"]
 	game.hero.sit(Vector2(s["hero"][0], s["hero"][1]))
-	game.partner.sit(Vector2(s["partner"][0], s["partner"][1]))
+	game.partner.join_seat(Vector2(s["partner"][0], s["partner"][1]), Vector2(s["stand"][0], s["stand"][1]))
 	seated_time = 0.0
 
 
@@ -148,7 +148,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if game.hero.seated:
 		var st: Array = layout["seat"]["stand"]
 		game.hero.stand(Vector2(st[0] - 14, st[1]))
-		game.partner.stand(Vector2(st[0] + 16, st[1] + 4))
+		if game.partner.seated:
+			game.partner.stand(Vector2(st[0] + 16, st[1] + 4))
 		get_viewport().set_input_as_handled()
 		return
 	match _nearest():
@@ -168,6 +169,12 @@ func ambience(night: float) -> Dictionary:
 
 
 ## 她自己找事做的地方：站哪儿、朝哪边、什么动作、头上冒什么泡泡、待多久（秒）。
+## 她一个人也会去坐一会儿。
+func own_seat() -> Dictionary:
+	var s: Dictionary = layout["seat"]
+	return {"pos": Vector2(s["stand"][0] + 14, s["stand"][1] + 2), "face": 1, "pose": "sit", "seat": Vector2(s["partner"][0], s["partner"][1]), "stand": Vector2(s["stand"][0] + 14, s["stand"][1] + 4), "emote": "", "dur": randf_range(8.0, 16.0)}
+
+
 func idle_spots(night: bool) -> Array:
 	var S := func(x, y, face, pose, emote, dur): return {"pos": Vector2(x, y), "face": face, "pose": pose, "emote": emote, "dur": dur}
 	var out := [
@@ -179,4 +186,4 @@ func idle_spots(night: bool) -> Array:
 		S.call(560, 332, 2, "reach", "", 2.2),                              # 给盆栽浇水
 
 	]
-	return out.filter(func(s): return s != null)
+	return out.filter(func(s): return s != null and not (winter and s["emote"] == "flower"))      # 冬天没有花可闻

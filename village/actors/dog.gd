@@ -124,78 +124,17 @@ func _come_in() -> void:
 			return
 
 
-func _free(p: Vector2, mask := 3) -> bool:
-	var q := PhysicsShapeQueryParameters2D.new()
-	var r := RectangleShape2D.new()
-	r.size = Vector2(30, 10)
-	q.shape = r
-	q.transform = Transform2D(0.0, p + Vector2(0, -4))
-	q.collision_mask = mask
-	q.exclude = [game.hero.get_rid()] if mask == 1 else []
-	return Rect2(Vector2.ZERO, game.region.SIZE).has_point(p) and get_world_2d().direct_space_state.intersect_shape(q, 1).is_empty()
+func _free(p: Vector2) -> bool:
+	return game.region.roomy(p, 3)
 
 
 func _sees(a: Vector2, b: Vector2) -> bool:
-	for off in [Vector2(-9, -3), Vector2(9, -3), Vector2(0, -7), Vector2(0, -1)]:
-		var q := PhysicsRayQueryParameters2D.create(a + off, b + off, 1, [game.hero.get_rid(), get_rid()])
-		if not get_world_2d().direct_space_state.intersect_ray(q).is_empty():
-			return false
-	return true
+	return game.region.open_between(a, b)
 
 
-## 被东西挡着的时候认路：把这块地方打成 10 像素一格的格子，哪儿能站先量好，再找最短的走法。
-const STEP := 10.0
-var _grid: AStarGrid2D
-var _grid_of: Node
-
-
+## 被东西挡着的时候认路，格子由这块地方自己量，见 region.gd find_way()。
 func _route(to: Vector2) -> Array:
-	var blocked := _blocked > 0.0
-	if not blocked and _sees(position, to):
-		return [to]
-	if _grid_of != game.region:
-		_grid_of = game.region
-		_grid = AStarGrid2D.new()
-		_grid.region = Rect2i(Vector2i.ZERO, Vector2i((Vector2(game.region.SIZE) / STEP).ceil()))
-		_grid.cell_size = Vector2(STEP, STEP)
-		_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-		_grid.update()
-		for y in _grid.region.size.y:
-			for x in _grid.region.size.x:
-				if not _free(Vector2(x, y) * STEP, 1):
-					_grid.set_point_solid(Vector2i(x, y))
-	var a := _open_cell(position)
-	var b := _open_cell(to)
-	if a.x < 0 or b.x < 0:
-		return []
-	var crowd: Array = []                 # 人站着的地方也绕开，别硬挤
-	for who in [game.hero, game.partner]:
-		var c := Vector2i((who.position / STEP).round())
-		for y in range(-1, 2):
-			for x in range(-3, 4):
-				var q := c + Vector2i(x, y)
-				if _grid.is_in_boundsv(q) and who.position.distance_to(to) > 40.0:
-					_grid.set_point_weight_scale(q, 25.0)
-					crowd.append(q)
-	var out: Array = []
-	for p in _grid.get_point_path(a, b):
-		out.append(p)
-	for q in crowd:
-		_grid.set_point_weight_scale(q, 1.0)
-	while not blocked and out.size() > 2 and _sees(position, out[1]):     # 头几步能抄直的就抄直的
-		out.pop_front()
-	return out
-
-
-func _open_cell(p: Vector2) -> Vector2i:
-	var c := Vector2i((p / STEP).round())
-	for r in 4:
-		for y in range(-r, r + 1):
-			for x in range(-r, r + 1):
-				var q := c + Vector2i(x, y)
-				if maxi(absi(x), absi(y)) == r and _grid.is_in_boundsv(q) and not _grid.is_point_solid(q):
-					return q
-	return Vector2i(-1, -1)
+	return game.region.find_way(position, to, [game.hero, game.partner], _blocked > 0.0)
 
 
 func _do(what: String, sec: float, then: Array = []) -> void:
@@ -226,7 +165,10 @@ func _physics_process(delta: float) -> void:
 	_ghost -= delta
 	_petted -= delta
 	_blocked -= delta
+	if _ghost <= 0.0 and collision_layer == 0 and not in_bed and not _free(position):
+		_ghost = 0.2                              # 还叠在人身上，先别变回实的，不然会被挤到水里去
 	collision_layer = 0 if in_bed or _ghost > 0.0 else LAYER
+	collision_mask = 1 if collision_layer == 0 else 3
 	if not in_bed:
 		_make_way(delta)
 	if not joined:
@@ -313,7 +255,7 @@ func _make_way(delta: float) -> void:
 		_pushed = 0.0
 		_ghost = 1.2
 	for who in [game.hero, game.partner]:
-		if who.seated or who.heading == Vector2.ZERO:
+		if not who.visible or who.seated or who.heading == Vector2.ZERO:
 			continue
 		var to: Vector2 = position - who.position
 		var near := Vector2(to.x, to.y * 1.7).length()
@@ -355,6 +297,16 @@ func _next(gap: float) -> void:
 	if game.region_id == "cottage" and (_still > 3.0 or randf() < 0.4):
 		_to_bed()
 		return
+	for who in [game.hero, game.partner]:      # 挤在人身后看不见它：挪到旁边空一点的地方
+		var d: Vector2 = position - who.position
+		if Vector2(d.x, d.y * 1.4).length() < 32.0:
+			var side := -1.0 if game.hero.position.x < game.partner.position.x else 1.0
+			for o in [Vector2(42 * side, 8), Vector2(46 * side, -4), Vector2(-68 * side, 8), Vector2(0, 30), Vector2(30 * side, 30)]:
+				var p: Vector2 = game.hero.position + o
+				if _free(p) and _sees(position, p):
+					_go([p], 70.0, [["happy", 1.2], ["watch", 2.0]])
+					return
+			break
 	if game.hero.seated or _still > (14.0 if game.is_night() else 26.0):
 		if state == "lie":
 			_do("sleep", 9999.0 if _still > 5.0 else 6.0)
@@ -366,16 +318,6 @@ func _next(gap: float) -> void:
 	if state == "sleep":
 		_do("lie", 1.0, [["bow", 1.0]])
 		return
-	for who in [game.hero, game.partner]:      # 挤在人身后看不见它：挪到旁边空一点的地方
-		var d: Vector2 = position - who.position
-		if Vector2(d.x, d.y * 1.4).length() < 32.0:
-			var side := -1.0 if game.hero.position.x < game.partner.position.x else 1.0
-			for o in [Vector2(42 * side, 8), Vector2(46 * side, -4), Vector2(-68 * side, 8), Vector2(0, 30), Vector2(30 * side, 30)]:
-				var p: Vector2 = game.hero.position + o
-				if _free(p) and _sees(position, p):
-					_go([p], 70.0, [["happy", 1.2], ["watch", 2.0]])
-					return
-			break
 	var snow: bool = out and game.region.snow_depth(position) > 2.0
 	var r := randf()
 	if snow and r < 0.22:
@@ -428,7 +370,7 @@ func _offer(gap: float) -> void:
 		busy = true
 	if r.get("cursor") != null and r.get("cursor").visible:
 		busy = true
-	prompt.visible = not busy and _petted <= 0.0 and _still > 0.2 and state != "go" and gap < 40.0
+	prompt.visible = not busy and _petted <= 0.0 and _still > 0.2 and _still < 7.0 and state != "go" and gap < 40.0
 	prompt.position = Vector2(0, -44 + (1 if int(Time.get_ticks_msec() / 400) % 2 == 0 else 0))
 
 
@@ -457,6 +399,12 @@ func pet() -> void:
 	t.tween_interval(1.4)
 	t.tween_property(heart, "modulate:a", 0.0, 0.3)
 	t.tween_callback(func(): heart.visible = false)
+
+
+## 她来摸它。
+func enjoy(who: Node2D, sec: float) -> void:
+	_flip = who.position.x > position.x
+	_do("pet", sec, [["happy", 1.0]])
 
 
 func _frame(k: int) -> void:
