@@ -281,7 +281,7 @@ func _footstep() -> void:
 		var p: Dictionary = game.region.layout["pier"]
 		wood = position.x > p["x"] and position.x < p["x"] + p["w"] and position.y < p["y"] + p["h"]
 	_step_k = (_step_k + 1) % 3
-	var kind := "wood" if wood else ("snow" if game.snowy and game.region_id != "cottage" else "grass")
+	var kind := "wood" if wood else ("snow" if game.region_id != "cottage" and game.region.on_snow(position) else "grass")
 	game.sfx("step_%s_%d" % [kind, _step_k], -6.0, 0.1)
 
 

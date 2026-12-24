@@ -9,9 +9,18 @@ extends Node2D
 
 const WARM := Vector3(1.0, 0.66, 0.30)
 
+const PROP := preload("res://village/shaders/prop.gdshader")
+const GROUND := preload("res://village/shaders/ground.gdshader")
+const RAINFALL := preload("res://village/shaders/rainfall.gdshader")
 const RIM := preload("res://village/shaders/rim.tres")
+const SUNLIGHT := preload("res://village/regions/sunlight.gd")
 const FOOTPRINTS := preload("res://village/regions/footprints.gd")
 const SNOWFALL := preload("res://village/shaders/snowfall.gdshader")
+
+const SNOWMAN := ["snowman", "snowman_1", "snowman_2", "snowman_3"]
+const SNOWMAN_LIMITS := [8.0, 17.0, 26.0]
+const SNOW_LAMP := ["snow_lantern", "snow_lantern_1", "snow_lantern_2", "snow_lantern_3"]
+const SNOW_LAMP_LIMITS := [7.0, 14.0, 20.0]
 
 var game: Node
 var layout: Dictionary
@@ -25,9 +34,19 @@ var lamp_level := 0.0
 var lamp_glass: Array[CanvasItem] = []
 var see_through: Array[Sprite2D] = []   # 会挡住人的大树：人走到后面就变淡
 var fireflies: CPUParticles2D
-var snow := false                       # 今天下不下雪；下的话，摆设先去 art/snow 里找冬天那一版
+var winter := false                     # 冬天：树是光的、草是枯的，花都没了。有没有雪另说，看 game.nature
+var nature_tex: Texture2D
+var ground_tex: Texture2D
+var standing: Array[Sprite2D] = []       # 立着的东西：都有影子，也都会倒在水洼里
+var _sunlight: Node2D
+var nature_img: Image                   # 每个像素的脾气，见 tools/art/nature.py
+var ground_mat: ShaderMaterial
+var _rainfall: ColorRect
+var _trod: Image
+var _trod_tex: ImageTexture
 var outdoors := true
 var _snowfall: ColorRect
+var _melters: Array[Dictionary] = []    # 会化掉的东西：雪人、雪灯
 var _cam_pos := Vector2.ZERO
 var _leaving := false
 
@@ -35,7 +54,8 @@ var _leaving := false
 func load_layout(path: String) -> void:
 	layout = JSON.parse_string(FileAccess.get_file_as_string(path))
 	SIZE = Vector2i(layout["size"][0], layout["size"][1])
-	snow = outdoors and game.snowy
+	winter = outdoors and game.nature.winter()
+	game.nature.rebuild_snowman()
 	bodies = Node2D.new()
 	bodies.name = "Collision"
 	add_child(bodies)
@@ -46,8 +66,8 @@ func load_layout(path: String) -> void:
 func tex(name_key: String) -> Texture2D:
 	# 先找本区域的图，找不到再用月见湖的通用摆设（树、灌木、石头……）
 	var dirs := [art_dir, "res://village/art/moon_lake/"]
-	if snow:
-		dirs = [art_dir.replace("village/art/", "village/art/snow/"), "res://village/art/snow/moon_lake/"] + dirs
+	if winter:
+		dirs = ["res://village/art/nature/bare/"] + dirs + ["res://village/art/snow/moon_lake/"]
 	for dir in dirs:
 		var path: String = dir + name_key + ".png"
 		if ResourceLoader.exists(path):
@@ -57,7 +77,7 @@ func tex(name_key: String) -> Texture2D:
 
 ## 以“脚底中点”为锚放一个精灵；z 按脚底的 y 排序，人走到后面就被挡住。
 func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Sprite2D:
-	if snow:
+	if winter:
 		if name_key == "dog_sleep":
 			foot = Vector2(664, 582)
 		name_key = _winter(name_key, foot)
@@ -74,9 +94,118 @@ func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Spr
 	s.offset = Vector2(-floorf(t.get_width() / 2.0), -t.get_height())
 	s.position = foot
 	s.z_index = int(foot.y) + z_offset
-	s.material = RIM
+	s.material = _coat(name_key, foot, t)
 	add_child(s)
+	if outdoors and not name_key.begins_with("lily") and t.get_height() > 13:
+		standing.append(s)
 	return s
+
+
+## 一件会化掉的东西：limits[i] 是第 i 个样子撑到多少化雪量，names 比 limits 多一个（最后剩下的）。
+func melter(names: Array, limits: Array, at: Vector2, glow := "", light := {}) -> void:
+	var s := place(names[0], at)
+	var g: Sprite2D = glass(glow, at + s.offset, int(at.y) + 1) if glow != "" else null
+	_melters.append({"s": s, "names": names, "limits": limits, "at": at, "now": 0, "glow": glow, "g": g, "light": light, "power": light.get("power", 0.0)})
+
+
+func _melt_things() -> void:
+	for m in _melters:
+		var i := 0
+		while i < m["limits"].size() and game.nature.thaw >= m["limits"][i]:
+			i += 1
+		var s: Sprite2D = m["s"]
+		var gone: bool = game.nature.thaw >= game.nature.GONE
+		s.visible = not gone
+		if not (m["light"] as Dictionary).is_empty():
+			m["light"]["power"] = 0.0 if gone else m["power"]
+		if m["g"]:
+			m["g"].self_modulate.a = 0.0 if gone else 1.0
+		if i == m["now"]:
+			continue
+		m["now"] = i
+		var t := tex(m["names"][i])
+		s.texture = t
+		s.offset = Vector2(-floorf(t.get_width() / 2.0), -t.get_height())
+		if m["g"]:
+			m["g"].texture = tex(m["glow"] + ("_%d" % i if i else ""))
+			m["g"].position = m["at"] + s.offset
+
+
+## 给一件摆设配上“压着雪的那张图”。没有雪图的（狗、花盆边的小东西）就只有月光描边。
+var _coats := {}
+
+
+func snow_tex(name_key: String) -> Texture2D:
+	for dir in [art_dir.replace("village/art/", "village/art/snow/"), "res://village/art/snow/moon_lake/"]:
+		var path: String = dir + name_key + ".png"
+		if ResourceLoader.exists(path):
+			return load(path)
+	return null
+
+
+func _coat(name_key: String, foot: Vector2, t: Texture2D) -> Material:
+	if not outdoors or name_key.begins_with("dog") or name_key.begins_with("snow"):
+		return RIM
+	if _coats.has(name_key):
+		return _coats[name_key]
+	var m := ShaderMaterial.new()
+	m.shader = PROP
+	var white := snow_tex(name_key)
+	if white and white != t and white.get_size() == t.get_size():
+		m.set_shader_parameter("snow_tex", white)
+		m.set_shader_parameter("has_snow", 1.0)
+	m.set_shader_parameter("sunny", {"cottage": 1.12, "oak": 0.92, "bush_wide": 0.95}.get(name_key, 1.05))
+	# 高的东西埋得少，贴地的小草小石头一下就没了
+	m.set_shader_parameter("bury", 0.10 if t.get_height() > 80 else (0.22 if t.get_height() > 34 else 0.55))
+	if name_key.begins_with("drift"):
+		m.set_shader_parameter("need", 5.0)
+		m.set_shader_parameter("bury", 0.0)
+	m.set_shader_parameter("seed", float(hash(name_key) % 97))
+	_coats[name_key] = m
+	return m
+
+
+## 地面：把夏天的底、雪地、深雪和脾气图交给着色器。
+func build_ground(sprite: Sprite2D) -> void:
+	var id := art_dir.trim_suffix("/").get_file()
+	var map: Texture2D = load("res://village/art/nature/%s.png" % id)
+	nature_tex = map
+	ground_tex = sprite.texture
+	nature_img = map.get_image()
+	ground_mat = ShaderMaterial.new()
+	ground_mat.shader = GROUND
+	ground_mat.set_shader_parameter("snow_tex", load("res://village/art/snow/%s/ground.png" % id))
+	ground_mat.set_shader_parameter("deep_tex", load("res://village/art/nature/%s_deep.png" % id))
+	ground_mat.set_shader_parameter("nature", map)
+	ground_mat.set_shader_parameter("art_size", Vector2(SIZE))
+	sprite.material = ground_mat
+	var key := "trod_" + id                     # 踩过的地方记在 nature 上，出去转一圈回来还在
+	if not game.nature.has_meta(key):
+		game.nature.set_meta(key, Image.create(int(SIZE.x / 4.0), int(SIZE.y / 4.0), false, Image.FORMAT_RG8))
+	_trod = game.nature.get_meta(key)
+	_trod_tex = ImageTexture.create_from_image(_trod)
+	ground_mat.set_shader_parameter("trod", _trod_tex)
+
+
+## 在雪上踩了一脚：那一小块压实一点。走得多了，就成了一条路。
+func tread(p: Vector2) -> void:
+	var c := Vector2i((p / 4.0).floor())
+	var stamp: float = clampf(game.nature.fallen / 64.0, 0.0, 1.0)
+	for o in [[0, 0, 0.22], [-1, 0, 0.13], [1, 0, 0.13], [0, -1, 0.08], [0, 1, 0.08]]:
+		var q: Vector2i = c + Vector2i(o[0], o[1])
+		if q.x < 0 or q.y < 0 or q.x >= _trod.get_width() or q.y >= _trod.get_height():
+			continue
+		var was := _trod.get_pixelv(q)
+		var left := was.r * (1.0 - clampf((game.nature.fallen - was.g * 64.0) / 5.0, 0.0, 1.0))
+		_trod.set_pixelv(q, Color(minf(1.0, left + float(o[2])), stamp, 0))
+	_trod_tex.update(_trod)
+
+
+func snow_depth(p: Vector2) -> float:
+	if nature_img == null:
+		return 0.0
+	var c := nature_img.get_pixel(clampi(int(p.x), 0, SIZE.x - 1), clampi(int(p.y), 0, SIZE.y - 1))
+	return game.nature.depth(c.r, c.g)
 
 
 ## 小花小草在雪天换成别的：有的只剩一撮干草，有的成了一个小雪包，大多数埋在雪底下。
@@ -97,12 +226,17 @@ func _winter(name_key: String, foot: Vector2) -> String:
 
 
 ## 脚下是不是雪：小路、栈桥这些地方由各处自己排除。
-func on_snow(_p: Vector2) -> bool:
-	return snow
+func on_snow(p: Vector2) -> bool:
+	return outdoors and snow_depth(p) > 0.35
+
+
+## 脚下是不是烂泥：地湿透了，雪又没了。
+func on_mud(p: Vector2) -> bool:
+	return outdoors and game.nature.wet > 0.6 and nature_img != null and p.y > 300.0
 
 
 func _build_snow() -> void:
-	if not snow:
+	if not outdoors:
 		return
 	var f := FOOTPRINTS.new()
 	f.region = self
@@ -114,18 +248,51 @@ func _build_snow() -> void:
 	m.shader = SNOWFALL
 	_snowfall.material = m
 	add_child(_snowfall)
+	_rainfall = ColorRect.new()
+	_rainfall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rainfall.z_index = 1901
+	var r := ShaderMaterial.new()
+	r.shader = RAINFALL
+	_rainfall.material = r
+	add_child(_rainfall)
+	if ground_mat:
+		_sunlight = SUNLIGHT.new()
+		_sunlight.region = self
+		add_child(_sunlight)
+		_sunlight.build()
 
 
 func _move_snow() -> void:
 	if _snowfall == null:
 		return
+	_melt_things()
 	var at: Vector2 = camera.position - (game.view / 2.0).floor()
 	_snowfall.position = at
 	_snowfall.size = game.view
 	var m := _snowfall.material as ShaderMaterial
 	m.set_shader_parameter("view", game.view)
 	m.set_shader_parameter("origin", at)
-	m.set_shader_parameter("night", game.SKY.night_at(game.clock.hour))
+	var night: float = game.SKY.night_at(game.clock.hour)
+	m.set_shader_parameter("night", night)
+	m.set_shader_parameter("amount", clampf(game.nature.snowing / 1.6, 0.0, 1.0))
+	m.set_shader_parameter("wind", game.nature.wind)
+	_snowfall.visible = game.nature.snowing > 0.03
+	_rainfall.visible = game.nature.raining > 0.02
+	_rainfall.position = at
+	_rainfall.size = game.view
+	var r := _rainfall.material as ShaderMaterial
+	r.set_shader_parameter("view", game.view)
+	r.set_shader_parameter("origin", at)
+	r.set_shader_parameter("night", night)
+	r.set_shader_parameter("wind", game.nature.wind)
+	if _sunlight:
+		_sunlight.update(Rect2(at, game.view), night)
+	if ground_mat:
+		var l: Array = game.nature.light()
+		ground_mat.set_shader_parameter("sun", l[0])
+		ground_mat.set_shader_parameter("direct", l[1])
+		ground_mat.set_shader_parameter("night", night)
+		ground_mat.set_shader_parameter("dusk", game.SKY.dusk_at(game.clock.hour))
 
 
 func unshaded() -> CanvasItemMaterial:

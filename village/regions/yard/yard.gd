@@ -11,7 +11,8 @@ func _ready() -> void:
 	art_dir = ART
 	load_layout("res://village/regions/yard/layout.json")
 	var ground := Sprite2D.new()
-	ground.texture = tex("ground")
+	ground.texture = load(ART + "ground.png")
+	build_ground(ground)
 	ground.centered = false
 	ground.z_index = -990
 	add_child(ground)
@@ -108,7 +109,7 @@ func _build_props() -> void:
 		var t := place(String(f[0]), Vector2(f[1], f[2]), bool(f[3]))
 		if t and String(f[0]) in ["oak", "tree_small", "tree_blossom", "bush_wide"]:
 			see_through.append(t)
-	if snow:
+	if winter:
 		_build_winter()
 	_build_fireflies()
 	_build_farm()
@@ -116,20 +117,21 @@ func _build_props() -> void:
 
 ## 雪天才有的几样：门口一棵亮着小灯的树，树下几个包裹，柴堆旁边一架雪橇。
 func _build_winter() -> void:
-	var at := Vector2(588, 372)
-	var s := place("fir", at)
-	glass("fir_glass", at + s.offset, int(at.y) + 1)
-	lamp(at + Vector2(0, -40), 120.0, 0.62)
-	body(ellipse_pts(at + Vector2(0, -5), Vector2(20, 6)))
-	place("parcels", at + Vector2(-4, 14))
+	if game.nature.festive():              # 过节那两周才摆
+		var at := Vector2(588, 372)
+		var s := place("fir", at)
+		glass("fir_glass", at + s.offset, int(at.y) + 1)
+		lamp(at + Vector2(0, -40), 120.0, 0.62)
+		body(ellipse_pts(at + Vector2(0, -5), Vector2(20, 6)))
+		place("parcels", at + Vector2(-4, 14))
 	place("sled", Vector2(232, 420))
-	place("snowman", Vector2(676, 372))
+	melter(SNOWMAN, SNOWMAN_LIMITS, Vector2(676, 372))
 	body(ellipse_pts(Vector2(676, 368), Vector2(14, 5)))
 
 
 func on_snow(p: Vector2) -> bool:
 	var g: Array = layout["garden"]
-	return snow and not Rect2(g[0], g[1], g[2] - g[0], g[3] - g[1]).has_point(p)
+	return snow_depth(p) > 0.35 and not Rect2(g[0], g[1], g[2] - g[0], g[3] - g[1]).has_point(p)
 
 
 func _build_collision() -> void:
@@ -358,8 +360,9 @@ func farm_demo() -> void:
 
 func set_time(_hour: float, night: float) -> void:
 	set_lamps(night)
-	fireflies.emitting = night > 0.6 and not snow
-	fireflies.visible = night > 0.3 and not snow
+	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.raining < 0.1
+	fireflies.emitting = night > 0.6 and warm
+	fireflies.visible = night > 0.3 and warm
 
 
 func _process(delta: float) -> void:
@@ -389,7 +392,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func ambience(night: float) -> Dictionary:
-	if snow:
+	if winter:
 		return {"amb_snow": 0.9}
 	return {"amb_night": night * 0.7, "amb_yard_day": 1.0 - night}
 

@@ -11,6 +11,7 @@ const HOTBAR := preload("res://village/ui/hotbar.gd")
 const SKY := preload("res://village/core/sky.gd")
 const SAVE := preload("res://village/core/save.gd")
 const WEATHER := preload("res://village/core/weather.gd")
+const NATURE := preload("res://village/core/nature.gd")
 const TOUCH := preload("res://village/ui/touch.gd")
 const REGIONS := {
 	"moon_lake": "res://village/regions/moon_lake/moon_lake.gd",
@@ -19,6 +20,7 @@ const REGIONS := {
 }
 
 var clock: Node
+var nature: Node
 var hero: CharacterBody2D
 var journal: Control
 var farm: Node
@@ -54,6 +56,10 @@ func _ready() -> void:
 		clock.set_hour(float(qa["hour"]))
 	if qa.has("shot"):
 		clock.paused = true
+	nature = NATURE.new()
+	nature.name = "Nature"
+	add_child(nature)
+	nature.setup(self)
 	farm = FARM.new()
 	farm.name = "Farm"
 	add_child(farm)
@@ -78,7 +84,7 @@ func _ready() -> void:
 	add_child(hud_layer)
 	var hud := HUD.new()
 	hud.game = self
-	hud.season = 3 if snowy else 0
+	hud.season = [3, 3, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3][nature.month - 1]
 	hud_layer.add_child(hud)
 	hotbar = HOTBAR.new()
 	hotbar.game = self
@@ -380,6 +386,13 @@ func travel(id: String, entry: String) -> void:
 	t.tween_property(fade, "color:a", 0.0, 0.22)
 
 
+## 阴天、下雨下雪的天色：暗一点，冷一点，灰一点。
+func _gloomy(c: Color) -> Color:
+	var g: float = nature.gloom()
+	var grey := c.get_luminance()
+	return c.lerp(Color(grey * 0.80, grey * 0.86, grey * 0.96), g * 0.75)
+
+
 ## 把当前区域登记的灯换算成屏幕位置，交给灯光层。最多 16 盏，屏幕外的不算。
 func _light() -> void:
 	if not is_instance_valid(region) or region.get("lamps") == null or region.camera == null:
@@ -403,14 +416,18 @@ func _light() -> void:
 	m.set_shader_parameter("hue", hues)
 	m.set_shader_parameter("view", view)
 	m.set_shader_parameter("ambient", Vector3(sky_tint.color.r, sky_tint.color.g, sky_tint.color.b))
-	m.set_shader_parameter("snow", 1.0 if snowy and region_id != "cottage" else 0.0)
+	m.set_shader_parameter("snow", smoothstep(0.5, 4.0, nature.snow_average()) if region_id != "cottage" else 0.0)
+	var out_here := region_id != "cottage"
+	m.set_shader_parameter("origin", corner)
+	m.set_shader_parameter("clouds", smoothstep(0.02, 0.10, nature.cloud) * (1.0 - smoothstep(0.55, 0.80, nature.cloud)) * (1.0 - night) if out_here else 0.0)
+	m.set_shader_parameter("shine", clampf(nature.wet * 1.4 - 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.5, 3.0, nature.snow_average())) if out_here else 0.0)
 	m.set_shader_parameter("vignette", 0.08 + 0.18 * night)
 	var outside: bool = region_id != "cottage"
 	RenderingServer.global_shader_parameter_set("moon_rim", smoothstep(0.55, 0.95, night) if outside else 0.0)
 
 
 func _process(_delta: float) -> void:
-	sky_tint.color = region.tint(clock.hour) if is_instance_valid(region) and region.has_method("tint") else SKY.color_at(clock.hour)
+	sky_tint.color = region.tint(clock.hour) if is_instance_valid(region) and region.has_method("tint") else _gloomy(SKY.color_at(clock.hour))
 	if is_instance_valid(region) and region.has_method("set_time"):
 		region.set_time(clock.hour, SKY.night_at(clock.hour))
 	if is_instance_valid(region) and region.has_method("ambience"):

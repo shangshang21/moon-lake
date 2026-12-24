@@ -14,7 +14,8 @@ C={}
 def fit(sheet,row,col,out,width=None,like=None,colors=36):
     """切一件，格子大小按目标宽度倒推，这样和夏天那张一样大"""
     if sheet not in C: C[sheet]=cut.pieces(sheet)
-    a,m,R=C[sheet];b=R[row][col];w=width or Image.open(like).width;im=cut.piece(a,m,b,(b[2]-b[0])/w,colors=colors,tame=False)
+    a,m,R=C[sheet];b=R[row][col];w=width or Image.open(like).width;z=(b[2]-b[0])/w;z=max(z,(b[3]-b[1])/Image.open(like).height) if like else z;im=cut.piece(a,m,b,z,colors=colors,tame=False)
+    if like: im=paste_like(im,like)                       # 和夏天那张一样大、脚底对齐，两张才能逐格混着用
     if out: im.save(out)
     print(Path(out).stem if out else '-',im.size,'夏天',Image.open(like).size if like else '',end='；');return im
 def paste_like(im,like):
@@ -49,7 +50,7 @@ def cap(name,src,out,depth=3,straw=False,leaves=1.,cool=False):
             if op[y,x] and (y==0 or not op[y-1,x]):
                 gap=y-max([q for q in range(y) if op[q,x]],default=-99);n=0                    # 上面要有足够的空才算露天
                 while y+n<h and op[y+n,x]: n+=1
-                if gap>5 and n>3:
+                if depth and gap>5 and n>3:
                     t=1 if l[y,x]<70 else 0;k=min(max(1,d[x]),n-2-t)
                     if t: o[y,x,:3]=(92,100,150)
                     for j in range(k): o[y+t+j,x,:3]=SNOW[0] if j<max(1,k*.55) else (SNOW[1] if j<k-1 or k<3 else SNOW[2])
@@ -82,7 +83,7 @@ def big(m,n):
 def ground(src,out,seed,paths,stones=True,garden=None):
     a=np.asarray(Image.open(src).convert('RGBA')).astype(int);H,W=a.shape[:2];c=a[...,:3].astype(float);op=a[...,3]>127;r,g,b=c[...,0],c[...,1],c[...,2];l=c@np.array([.3,.59,.11]);T=tiles();yy,xx=np.mgrid[0:H,0:W];tile=lambda n:T[n][yy%156,xx%156].astype(float)
     n1,n2,n3=lake.noise(seed+2,120),lake.noise(seed,26),lake.noise(seed+1,9,1);green=(g>r*1.04)&(g>b*1.02);dirt=op&(r>g*1.22)&(r>b*1.1)
-    w=nd.gaussian_filter(np.where(green&op,1.,0),7)+1e-6;L=nd.gaussian_filter(np.where(green&op,l,0),7)/w                 # 原来哪里亮、哪里是树荫
+    w=nd.gaussian_filter(np.where(green&op,1.,0),7)+1e-6;L=nd.gaussian_filter(np.where(green&op,l,0),7)/w;L=np.where(w>.05,L,120)                 # 原来哪里亮、哪里是树荫
     S=tile('snow');D=tile('shade');m=S.mean((0,1));S=m+(S-m)*np.where((S.mean(2)<m.mean()-2)[...,None],.45,.9);D=D.mean((0,1))+(D-D.mean((0,1)))*.7
     dark=big(L<90+(n2-.5)*30+(n3-.5)*14,420);out_=np.where(dark[...,None],D,S);deep=big(L<54+(n3-.5)*8,200);out_[deep]*=np.array([.82,.86,.95])
     # 风吹出来的雪纹：顺着地势一道道，很淡，背风那一侧深一点
@@ -129,6 +130,23 @@ def house():
         for y,x in zip(*np.where(q)):
             d=round(min(1,math.hypot((x-(X0+X1)/2)/(X1-X0),(y-Y1)/(Y1-Y0))*.9)*4)/4;lit[y,x]=[*(np.array([1,.90-.22*d,.56-.30*d])*(.86+.14*(a[y,x,:3].sum()/300))*255).clip(0,255).astype(int),255]
     Image.fromarray(lit).save(YD/'cottage_glass.png')
+def melt():
+    # 雪人化到一半、只剩一坨、只剩围巾；雪灯塌了、只剩一圈、只剩蜡烛。统一按第一个雪人的格子大小切
+    a,m,R=C.setdefault('w_melt',cut.pieces('w_melt'))
+    for r,n in [(0,'snowman'),(1,'snow_lantern')]:
+        k=1 if r==0 else 0;full=R[0][0];unit=(full[2]-full[0])/42 if r==0 else (R[1][0][2]-R[1][0][0])/36
+        for i,b in enumerate(R[r][k:],1):
+            im=cut.piece(a,m,b,unit,colors=36,tame=False);im.save(ML/f'{n}_{i}.png');print(n,i,im.size,end='；')
+            if r: flame(im).save(ML/f'{n}_glass_{i}.png')
+    print()
+def flame(im):
+    """蜡烛点着时：蜡身发亮，芯上一点火，四周的雪沾一圈暖光"""
+    a=np.asarray(im).astype(int);h,w=a.shape[:2];r,g,b=a[...,0],a[...,1],a[...,2];op=a[...,3]>0;yy,xx=np.mgrid[0:h,0:w]
+    wax=big(op&(r>215)&(r>b*1.10)&(g>b*1.03),8);o=np.zeros_like(a).astype(np.uint8);ys,xs=np.where(wax);cx,cy=int(round(xs.mean())),ys.min()
+    d=np.hypot(xx-cx,(yy-cy-2)*1.15);near=op&~wax&(d<9);o[near]=np.c_[np.full((near.sum(),3),(255,190,112)),(130*(1-d[near]/9)).astype(int)];hole=op&(b>r*1.35)&(d<10);o[hole]=np.c_[np.where((d<6)[hole][:,None],(255,206,112),(240,160,80)),np.full(hole.sum(),255)];o[wax]=(255,244,206,255)
+    for y,x,c in [(1,0,(255,214,110)),(2,0,(255,236,170)),(3,0,(255,255,236)),(4,0,(255,214,110)),(2,-1,(255,190,90)),(2,1,(255,190,90))]:
+        if 0<=cy-y<h and 0<=cx+x<w: o[cy-y,cx+x]=(*c,255)
+    return Image.fromarray(o)
 def festive():
     f=fit('w_festive',0,0,ML/'fir.png',62,colors=40);glow(f,lambda a:(a[...,0]>225)&(a[...,1]>150)&(a[...,2]<150)&(np.arange(a.shape[0])[:,None]<a.shape[0]*.78)).save(ML/'fir_glass.png');fit('w_festive',0,1,ML/'snowman.png',42)
     for c,(n,w) in enumerate([('drift_small',42),('drift_wide',64),('drygrass',28),('seedling',22)]): fit('w_festive',1,c,ML/f'{n}.png',w,colors=16)
@@ -139,5 +157,5 @@ def festive():
     Image.fromarray(o).save(ML/'snow_lantern_glass.png')
 if __name__=='__main__':
     q=sys.argv[1] if len(sys.argv)>1 else 'all'
-    for n,f in dict(sheets=sheets,house=house,festive=festive,caps=caps,ground=grounds).items():
+    for n,f in dict(melt=melt,sheets=sheets,house=house,festive=festive,caps=caps,ground=grounds).items():
         if q in (n,'all'): f()

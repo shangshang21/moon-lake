@@ -5,6 +5,7 @@ render_mode unshaded;
 uniform vec2 view = vec2(640.0, 360.0);
 uniform vec2 origin = vec2(0.0);           // 画面左上角在世界里的位置
 uniform float amount = 1.0;
+uniform float wind = 0.3;
 uniform float night = 1.0;
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
@@ -15,7 +16,7 @@ void fragment() {
 	for (int i = 0; i < 4; i++) {
 		float k = float(i), near = k / 3.0;
 		vec2 cs = floor(mix(vec2(17.0, 18.0), vec2(66.0, 72.0), near));
-		float fall = mix(15.0, 46.0, near), drift = mix(3.0, 11.0, near);
+		float fall = mix(15.0, 46.0, near), drift = mix(3.0, 11.0, near) * (0.4 + wind * 2.4);
 		// 远处的雪几乎不跟镜头动，近处的跟得多一点，就有了深度
 		vec2 w = px + floor(origin * mix(0.90, 1.25, near)) + vec2(k * 137.0, k * 71.0);
 		w -= vec2(floor(t * drift), 0.0);

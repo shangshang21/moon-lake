@@ -34,6 +34,38 @@ rim_color={
 "type": "color",
 "value": Color(0.60, 0.72, 1, 1)
 }
+n_fallen={
+"type": "float",
+"value": 0.0
+}
+n_melted={
+"type": "float",
+"value": 0.0
+}
+n_wet={
+"type": "float",
+"value": 0.0
+}
+n_pool={
+"type": "float",
+"value": 0.0
+}
+n_rain={
+"type": "float",
+"value": 0.0
+}
+n_frozen={
+"type": "float",
+"value": 0.0
+}
+n_ice={
+"type": "float",
+"value": 0.0
+}
+n_winter={
+"type": "float",
+"value": 0.0
+}
 
 [rendering]
 
