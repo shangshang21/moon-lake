@@ -222,7 +222,7 @@ func set_time(hour: float, night: float) -> void:
 	var dusk: float = game.SKY.dusk_at(hour)
 	water_mat.set_shader_parameter("night", night)
 	water_mat.set_shader_parameter("dusk", dusk)
-	water_mat.set_shader_parameter("moon", smoothstep(0.55, 0.95, night))
+	water_mat.set_shader_parameter("moon", smoothstep(0.55, 0.95, night) * (1.0 - smoothstep(0.4, 0.85, game.nature.cloud)))      # 阴天看不见月亮
 	mist_mat.set_shader_parameter("strength", maxf(night, dusk * 0.7))
 	mist_mat.set_shader_parameter("tint", Vector3(1.0, 0.80, 0.78).lerp(Vector3(0.62, 0.60, 0.92), night))
 	if camera:
@@ -383,8 +383,8 @@ func idle_spots(night: bool) -> Array:
 		S.call(352, 576, 1, "bend", "flower", 2.6),                         # 蹲下闻花
 		S.call(590, 648, 1, "bend", "flower", 2.6),
 		S.call(862, 626, 1, "bend", "flower", 2.6),
-		S.call(744, 626, 1, "reach", "sparkle", 2.8) if night else null,     # 夜里伸手碰萤火虫
-		S.call(812, 612, 1, "reach", "sparkle", 2.8) if night else null,
+		S.call(744, 626, 1, "reach", "sparkle", 2.8) if night and fireflies.emitting else null,     # 夜里伸手碰萤火虫
+		S.call(812, 612, 1, "reach", "sparkle", 2.8) if night and fireflies.emitting else null,
 		S.call(566, 522, 3, "look", "heart" if night else "", 2.6),          # 看灯笼
 
 	]

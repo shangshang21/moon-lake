@@ -46,6 +46,7 @@ var _frames := 0
 
 func _ready() -> void:
 	_parse_args()
+	_parse_url()
 	snowy = WEATHER.snowy(qa)
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
@@ -187,6 +188,8 @@ func _fit() -> void:
 
 
 func _on_minute(_h: int, m: int) -> void:
+	if nature.drops > 0.25 and nature.wet > 0.6:
+		farm.rain()
 	if m == 0:
 		save_game()
 
@@ -246,6 +249,25 @@ func _parse_args() -> void:
 			qa[kv[0]] = kv[1]
 		elif arg.begins_with("--"):
 			qa[arg.trim_prefix("--")] = true
+
+
+## 网页地址后面可以指定天气、钟点、日子，例：?sky=storm&hour=17&date=4-20 。这样打开的是样板间，不碰存档。
+func _parse_url() -> void:
+	if not OS.has_feature("web"):
+		return
+	for key in ["sky", "hour", "date"]:
+		var v := String(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s')||''" % key, true)))
+		if v == "" or v == "<null>" or v == "null":
+			continue
+		if key == "sky" and not NATURE.KINDS.has(v):
+			continue
+		if key == "date" and v.split("-").size() != 2:
+			continue
+		qa[key] = v
+		qa["music"] = true
+	if String(qa.get("sky", "")) in ["rain", "storm"] and not qa.has("date"):
+		qa["date"] = "4-20"
+		qa["snow"] = "0"
 
 
 func go_to(id: String, entry: String) -> void:

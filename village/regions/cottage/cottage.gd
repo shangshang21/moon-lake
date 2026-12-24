@@ -102,7 +102,7 @@ func set_time(_hour: float, night: float) -> void:
 	set_lamps(maxf(night, 0.36))           # 白天炉火和灯也亮着一点
 	night_glass.visible = night > 0.5
 	for m in moon_mats:
-		m.set_shader_parameter("strength", smoothstep(0.6, 1.0, night))
+		m.set_shader_parameter("strength", smoothstep(0.6, 1.0, night) * (1.0 - smoothstep(0.4, 0.85, game.nature.cloud)))
 
 
 func _process(delta: float) -> void:

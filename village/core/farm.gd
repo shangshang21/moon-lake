@@ -73,6 +73,17 @@ func harvest(cell: Vector2i) -> int:
 	return crop
 
 
+## 下雨了：菜地不用浇，天替你浇。
+func rain() -> void:
+	var any := false
+	for cell in plots:
+		if not plots[cell]["wet"]:
+			plots[cell]["wet"] = true
+			any = true
+	if any:
+		changed.emit()
+
+
 ## 过了一夜：浇过水的往前长一点，土干了。
 func new_day() -> void:
 	for cell in plots:

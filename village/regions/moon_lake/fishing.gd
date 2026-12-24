@@ -190,7 +190,7 @@ func _animate_ripple() -> void:
 func _pick_fish() -> void:
 	var night: float = game.SKY.night_at(game.clock.hour)
 	var r := randf()
-	if night > 0.6:
+	if night > 0.6 and game.nature.cloud < 0.6:                  # 月光鲤只在看得见月亮的晚上来
 		fish = 2 if r < 0.45 else (0 if r < 0.8 else 1)
 	elif game.clock.hour > 16.5:
 		fish = 1 if r < 0.55 else 0

@@ -5,6 +5,7 @@ extends "res://village/regions/region.gd"
 const ART := "res://village/art/yard/"
 
 var smoke: CPUParticles2D
+var _smoke: CPUParticles2D
 
 
 func _ready() -> void:
@@ -61,6 +62,7 @@ func _build_cottage() -> void:
 	ramp.set_color(1, Color(1, 1, 1, 0))
 	smoke.color_ramp = ramp
 	smoke.z_index = 1500
+	_smoke = smoke
 	add_child(smoke)
 
 
@@ -361,6 +363,8 @@ func farm_demo() -> void:
 func set_time(_hour: float, night: float) -> void:
 	set_lamps(night)
 	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.drops < 0.1
+	if _smoke:                                       # 炊烟跟着风歪
+		_smoke.gravity = Vector2(1.0 + game.nature.wind * 22.0, 0)
 	fireflies.emitting = night > 0.6 and warm
 	fireflies.visible = night > 0.3 and warm
 
@@ -405,7 +409,7 @@ func idle_spots(night: bool) -> Array:
 		S.call(422, 386, 1, "bend", "flower", 2.6),
 		S.call(372, 392, 1, "reach", "note", 2.8),                          # 摆弄花盆，哼着歌
 		S.call(574, 230, 1, "reach", "", 2.2),                              # 看看信箱
-		S.call(250, 544, 1, "reach", "note", 3.2) if not night else null,    # 白天晾衣服
+		S.call(250, 544, 1, "reach", "note", 3.2) if not night and game.nature.drops + game.nature.flakes < 0.05 else null,    # 白天晾衣服
 		S.call(560, 578, 1, "bend", "flower", 2.6),
 		S.call(650, 330, 1, "look", "", 2.4),                               # 往井里看一眼
 		S.call(1060, 300, 1, "look", "sparkle" if night else "note", 3.0),   # 在大树底下站一会儿

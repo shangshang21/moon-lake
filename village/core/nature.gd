@@ -83,7 +83,8 @@ func setup(g: Node) -> void:
 		thaw = melted
 	if g.qa.has("sky"):
 		sky = String(g.qa["sky"])
-		held = true
+		held = not OS.has_feature("web")
+		hours_left = 6.0
 	_settle()
 	if g.qa.has("temp"):
 		temp = float(g.qa["temp"])
