@@ -10,7 +10,7 @@
 | 三角钢琴 | Alexander Holm，Salamander Grand Piano V3 | CC BY 3.0 | https://github.com/sfzinstruments/SalamanderGrandPiano |
 | 加弱音器的小号 | Versilian Studios，VSCO 2 CE | CC0 1.0 | https://github.com/sgossner/VSCO-2-CE |
 | 长笛 | Versilian Studios，VSCO 2 CE | CC0 1.0 | https://github.com/sgossner/VSCO-2-CE |
-| 木吉他 | Karoryfer Samples，Emilyguitar | CC0 1.0 | https://github.com/sfzinstruments/karoryfer.emilyguitar |
+| 电吉他（干净音色） | Karoryfer Samples，Emilyguitar | CC0 1.0 | https://github.com/sfzinstruments/karoryfer.emilyguitar |
 | 低音提琴 | Karoryfer Samples，Sneakybass | CC0 1.0 | https://github.com/sfzinstruments/karoryfer.sneakybass |
 | 鼓刷 | Karoryfer Samples，Swirly Drums | CC0 1.0 | https://github.com/sfzinstruments/karoryfer.swirly-drums |
 
