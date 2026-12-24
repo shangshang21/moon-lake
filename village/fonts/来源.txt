@@ -1,0 +1,5 @@
+缝合像素字体 Fusion Pixel Font 12px 等宽比例版（简体中文）
+来源：https://github.com/TakWolf/fusion-pixel-font  release 2026.11.10
+文件：fusion-pixel-font-12px-proportional-otf.woff2-v2026.11.10.zip 里的 zh_hans 一份
+许可：SIL Open Font License 1.1（见 OFL.txt；内部用到的方舟像素、Cubic 11、Galmuri 也都是 OFL）
+不用了就把这个文件夹整个删掉，fonts.gd 会自动退回系统字体。

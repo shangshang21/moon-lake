@@ -1,0 +1,392 @@
+extends "res://village/regions/region.gd"
+## 月见湖：新手村的第一块地方，也是整个游戏的“招牌画面”。
+## 地面、水场和摆放都来自 tools/pixel/moon_lake.py 生成的同一份数据，
+## 所以看到的岸线就是走不过去的岸线。
+
+const LAKE_SHADER := preload("res://village/shaders/lake.gdshader")
+const MOON_SHADER := preload("res://village/shaders/moon_path.gdshader")
+const REFLECT_SHADER := preload("res://village/shaders/reflection.gdshader")
+const ART := "res://village/art/moon_lake/"
+const FISHING := preload("res://village/regions/moon_lake/fishing.gd")
+
+var field_tex: Texture2D
+var field_img: Image
+var moon_mat: ShaderMaterial
+var fireflies: CPUParticles2D
+var fishing: Node2D
+
+
+func _ready() -> void:
+	art_dir = ART
+	load_layout("res://village/regions/moon_lake/layout.json")
+	field_tex = load(ART + "field.png")
+	field_img = field_tex.get_image()
+	_build_ground()
+	_build_props()
+	_build_fireflies()
+	_build_foam()
+	_build_resting_fireflies()
+	_build_collision()
+	fishing = FISHING.new()
+	fishing.name = "Fishing"
+
+
+func _build_ground() -> void:
+	var water := Sprite2D.new()
+	water.name = "Water"
+	water.texture = field_tex
+	water.centered = false
+	water.z_index = -1000
+	var wm := ShaderMaterial.new()
+	wm.shader = LAKE_SHADER
+	wm.set_shader_parameter("field", field_tex)
+	wm.set_shader_parameter("art_size", Vector2(SIZE))
+	water.material = wm
+	add_child(water)
+	var ground := Sprite2D.new()
+	ground.name = "Ground"
+	ground.texture = load(ART + "ground.png")
+	ground.centered = false
+	ground.z_index = -990
+	add_child(ground)
+	var moon := Sprite2D.new()
+	moon.name = "MoonPath"
+	moon.texture = field_tex
+	moon.centered = false
+	moon.z_index = -960
+	moon_mat = ShaderMaterial.new()
+	moon_mat.shader = MOON_SHADER
+	moon_mat.set_shader_parameter("field", field_tex)
+	moon_mat.set_shader_parameter("column_x", float(layout["moon_column_x"]))
+	moon_mat.set_shader_parameter("art_size", Vector2(SIZE))
+	moon_mat.set_shader_parameter("bottom_y", float(layout["shore_y"]))
+	moon.material = moon_mat
+	add_child(moon)
+
+
+func water_at(p: Vector2) -> bool:
+	var x := int(p.x)
+	var y := int(p.y)
+	if x < 0 or y < 0 or x >= SIZE.x or y >= SIZE.y:
+		return false
+	return field_img.get_pixel(x, y).a > 0.5
+
+
+# --- 摆设 ---------------------------------------------------------------------
+
+func reflect(s: Sprite2D, fade := 40.0) -> void:
+	if s == null:
+		return
+	var r := s.duplicate() as Sprite2D
+	r.name = String(s.name) + "_reflection"
+	r.scale = Vector2(1, -1)
+	r.z_index = -970
+	var m := ShaderMaterial.new()
+	m.shader = REFLECT_SHADER
+	m.set_shader_parameter("field", field_tex)
+	m.set_shader_parameter("art_size", Vector2(SIZE))
+	m.set_shader_parameter("foot_y", s.position.y)
+	m.set_shader_parameter("fade_len", fade)
+	r.material = m
+	add_child(r)
+
+
+func _build_props() -> void:
+	var p: Dictionary = layout["pier"]
+	var pier := Sprite2D.new()
+	pier.name = "Pier"
+	pier.texture = tex("pier")
+	if pier.texture:
+		pier.centered = false
+		pier.position = Vector2(p["x"] - 10, p["y"] - 14)
+		pier.z_index = -950
+		add_child(pier)
+	var oak := place("oak", Vector2(layout["oak"][0], layout["oak"][1]))
+	reflect(oak, 150.0)
+	if layout.has("tree_small"):
+		place("tree_small", Vector2(layout["tree_small"][0], layout["tree_small"][1]))
+	for r in layout["rocks"]:
+		var s := place("rock_" + String(r[2]), Vector2(r[0], r[1]))
+		reflect(s, 30.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for r in layout["reeds"]:
+		var s := place("reeds_%d" % rng.randi_range(0, 2), Vector2(r[0], r[1]), rng.randf() < 0.5)
+		reflect(s, 34.0)
+	for l in layout["lilies"]:
+		var s := place("lily_flower" if int(l[2]) == 1 else "lily", Vector2(l[0], l[1]))
+		if s:
+			s.z_index = -955
+	for b in layout["bushes"]:
+		place("bush", Vector2(b[0], b[1]), rng.randf() < 0.5)
+	for b in layout["bushes_fg"]:
+		var s := place("bush_fg", Vector2(b[0], b[1]), String(b[2]) == "right", 400)
+	for t in layout.get("tallgrass", []):
+		place("tallgrass", Vector2(t[0], t[1]), rng.randf() < 0.5, 200)
+	var bench := place("bench", Vector2(layout["bench"][0], layout["bench"][1]))
+	var li := 0
+	for l in layout["lanterns"]:
+		var at := Vector2(l[0], l[1])
+		var flip := li == 1                       # 右边那盏镜像，两盏灯都朝栈桥挂
+		place("lantern", at, flip)
+		var g_at := at + Vector2(-7 if flip else 6, -60)
+		lamp(g_at + Vector2(0, 54), "lantern_glass", g_at - Vector2(6, 0), int(at.y) + 60)
+		li += 1
+
+
+func _build_fireflies() -> void:
+	fireflies = CPUParticles2D.new()
+	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	img.fill(Color("ffe08f"))
+	fireflies.texture = ImageTexture.create_from_image(img)
+	fireflies.amount = 70
+	fireflies.lifetime = 8.0
+	fireflies.preprocess = 8.0
+	fireflies.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	fireflies.position = Vector2(640, 470)
+	fireflies.emission_rect_extents = Vector2(560, 120)
+	fireflies.gravity = Vector2.ZERO
+	fireflies.spread = 180.0
+	fireflies.initial_velocity_min = 1.5
+	fireflies.initial_velocity_max = 5.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0))
+	ramp.set_color(1, Color(1, 1, 1, 0))
+	ramp.add_point(0.2, Color(1, 1, 1, 1))
+	ramp.add_point(0.45, Color(1, 1, 1, 0))
+	ramp.add_point(0.6, Color(1, 1, 1, 1))
+	ramp.add_point(0.85, Color(1, 1, 1, 1))
+	fireflies.color_ramp = ramp
+	var un := CanvasItemMaterial.new()
+	un.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+	fireflies.material = un
+	fireflies.z_index = 800
+	add_child(fireflies)
+
+
+## 溪水在落差处翻白、在入湖口散开：两团像素水花粒子，按 12 帧/秒取整移动。
+func _build_foam() -> void:
+	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	img.fill(Color("d7e6dc"))
+	var tex := ImageTexture.create_from_image(img)
+	for spec in [[layout["cascade"], 40, Vector2(10, 6), Vector2(-30, 30), 0.8], [layout["mouth"], 20, Vector2(10, 8), Vector2(-26, 14), 1.4]]:
+		var p := CPUParticles2D.new()
+		p.texture = tex
+		p.amount = spec[1]
+		p.lifetime = spec[4]
+		p.preprocess = 2.0
+		p.position = Vector2(spec[0][0], spec[0][1])
+		p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		p.emission_rect_extents = spec[2]
+		p.direction = (spec[3] as Vector2).normalized()
+		p.spread = 25.0
+		p.initial_velocity_min = (spec[3] as Vector2).length() * 0.6
+		p.initial_velocity_max = (spec[3] as Vector2).length()
+		p.gravity = Vector2.ZERO
+		p.fixed_fps = 12
+		p.z_index = -940
+		add_child(p)
+
+
+## 停在花丛和高草上的萤火虫：一亮一灭，像在呼吸。
+var resting: Array[Sprite2D] = []
+
+
+func _build_resting_fireflies() -> void:
+	var img := Image.create(3, 3, false, Image.FORMAT_RGBA8)
+	img.set_pixel(1, 1, Color("fff4cf"))
+	for p in [Vector2i(0, 1), Vector2i(2, 1), Vector2i(1, 0), Vector2i(1, 2)]:
+		img.set_pixel(p.x, p.y, Color("f4b85c"))
+	var tex := ImageTexture.create_from_image(img)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var spots: Array = []
+	for b in layout.get("flower_beds", []):
+		for k in range(2):
+			spots.append(Vector2(b[0] + rng.randf_range(-b[2], b[2]) * 0.7, b[1] + rng.randf_range(-6, 4)))
+	for t in layout.get("tallgrass", []):
+		spots.append(Vector2(t[0] + rng.randf_range(-10, 10), t[1] - rng.randf_range(12, 24)))
+	for at in spots:
+		var s := Sprite2D.new()
+		s.texture = tex
+		s.position = at.round()
+		s.z_index = 1200
+		var un := CanvasItemMaterial.new()
+		un.light_mode = CanvasItemMaterial.LIGHT_MODE_UNSHADED
+		s.material = un
+		s.set_meta("phase", rng.randf_range(0, TAU))
+		s.set_meta("speed", rng.randf_range(0.5, 1.1))
+		add_child(s)
+		resting.append(s)
+
+
+func _blink_fireflies(night: float) -> void:
+	var t := Time.get_ticks_msec() / 1000.0
+	for s in resting:
+		var v := sin(t * float(s.get_meta("speed")) + float(s.get_meta("phase")))
+		# 三档：灭、只亮中心一点、亮一圈。按 12 帧/秒取整，不做半透明。
+		s.visible = night > 0.6 and v > -0.2
+		s.region_enabled = v < 0.55
+		s.region_rect = Rect2(1, 1, 1, 1)
+
+
+func set_time(hour: float, night: float) -> void:
+	_blink_fireflies(night)
+	moon_mat.set_shader_parameter("strength", smoothstep(0.55, 0.95, night))
+	set_lamps(night)
+	fireflies.emitting = night > 0.6
+	fireflies.visible = night > 0.3
+
+
+# --- 碰撞 ---------------------------------------------------------------------
+
+func _build_collision() -> void:
+	var bitmap := BitMap.new()
+	bitmap.create_from_image_alpha(field_img, 0.5)
+	var w: Array = layout["pier_walk"]
+	var cut := rect_pts(Rect2(w[0], w[1], w[2], w[3]))
+	for outline in bitmap.opaque_to_polygons(Rect2i(Vector2i.ZERO, SIZE), 0.5):
+		for part in Geometry2D.clip_polygons(outline, cut):
+			if not Geometry2D.is_polygon_clockwise(part):
+				body(part)
+	var b: Array = layout["bench"]
+	body(rect_pts(Rect2(b[0] - 48, b[1] - 12, 96, 12)))
+	for l in layout["lanterns"]:
+		body(rect_pts(Rect2(l[0] - 13, l[1] - 5, 8, 5)))
+	body(ellipse_pts(Vector2(layout["oak"][0] - 10, layout["oak"][1] - 4), Vector2(22, 7)))
+	if layout.has("tree_small"):
+		body(ellipse_pts(Vector2(layout["tree_small"][0] - 10, layout["tree_small"][1] - 4), Vector2(16, 6)))
+	for r in layout["rocks"]:
+		var big := String(r[2]) == "big"
+		body(ellipse_pts(Vector2(r[0], r[1] - 4), Vector2(18 if big else 10, 5)))
+	world_edges()
+
+
+func camera_target() -> Vector2:
+	if fishing and fishing.busy() and fishing.state != fishing.State.CASTING:
+		return game.hero.position.lerp(fishing.bob_at, 0.45) + Vector2(0, -10)
+	if game.hero.seated:
+		var v: Array = layout["seated_view"]
+		return Vector2(v[0], v[1])
+	return game.hero.position + Vector2(0, -28)
+
+
+func camera_speed() -> float:
+	return 1.6 if game.hero.seated else 5.0
+
+
+# --- 长椅：两个人一起坐下，过一会儿她会把头靠过来 ------------------------------
+
+var seated_time := 0.0
+
+
+## 录演示用：走到栈桥尽头，抛竿，咬钩就收，光点扫进亮区就按，看完结果卡再打开手账。
+func fish_demo() -> void:
+	game.hero.auto_path.assign([Vector2(500, 420), Vector2(500, 330)])
+	while not game.hero.auto_path.is_empty():
+		await get_tree().process_frame
+	game.hero.facing = game.hero.Facing.UP
+	await get_tree().create_timer(0.4).timeout
+	fishing.start()
+	while fishing.state != fishing.State.BITE:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.35).timeout
+	fishing._press()
+	while fishing.state == fishing.State.REELING:
+		var width: float = [0.24, 0.19, 0.15][fishing.fish]
+		if absf(fishing.glint - fishing.zone) < width / 3.0:
+			fishing._press()
+			await get_tree().create_timer(0.3).timeout
+		await get_tree().process_frame
+	await get_tree().create_timer(2.2).timeout
+	fishing._press()
+	await get_tree().create_timer(0.6).timeout
+	game.journal.open()
+
+
+func at_pier_end() -> bool:
+	var hp: Vector2 = game.hero.position
+	var p: Dictionary = layout["pier"]
+	return hp.x > p["x"] + 4 and hp.x < p["x"] + p["w"] - 4 and hp.y < p["y"] + 44
+
+
+func near_bench() -> bool:
+	var s: Array = layout["seat"]["stand"]
+	return game.hero.position.distance_to(Vector2(s[0], s[1])) < 40.0
+
+
+func sit_together() -> void:
+	var s: Dictionary = layout["seat"]
+	game.hero.sit(Vector2(s["hero"][0], s["hero"][1]))
+	game.partner.sit(Vector2(s["partner"][0], s["partner"][1]))
+	seated_time = 0.0
+
+
+func stand_up() -> void:
+	var s: Array = layout["seat"]["stand"]
+	game.hero.stand(Vector2(s[0] - 14, s[1]))
+	game.partner.stand(Vector2(s[0] + 16, s[1] + 4))
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(game) or game.hero == null or prompt == null:
+		return
+	update_camera(delta)
+	check_exits()
+	if fishing.get_parent() == null:
+		fishing.game = game
+		fishing.region = self
+		add_child(fishing)
+	if fishing.busy():
+		prompt.visible = false
+		return
+	if at_pier_end():
+		show_prompt(game.hero.position + Vector2(0, -78), true)
+		return
+	if game.hero.seated:
+		seated_time += delta
+		if seated_time > 4.0 and not game.partner.leaning:
+			game.partner.leaning = true
+			game.hero.leaning = true
+		prompt.visible = false
+	else:
+		var b: Array = layout["bench"]
+		show_prompt(Vector2(b[0], b[1] - 60), near_bench())
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if fishing and fishing.busy():
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_E, KEY_SPACE]:
+		if at_pier_end():
+			fishing.start()
+			get_viewport().set_input_as_handled()
+		elif game.hero.seated:
+			stand_up()
+			get_viewport().set_input_as_handled()
+		elif near_bench():
+			sit_together()
+			get_viewport().set_input_as_handled()
+
+
+func ambience(night: float) -> Dictionary:
+	var hp: Vector2 = game.hero.position
+	var near_stream := clampf(1.0 - hp.distance_to(Vector2(layout["cascade"][0], layout["cascade"][1])) / 500.0, 0.1, 1.0)
+	return {"amb_night": night, "amb_lake_day": 1.0 - night, "amb_stream": near_stream * 0.7}
+
+
+## 她自己找事做的地方：站哪儿、朝哪边、什么动作、头上冒什么泡泡、待多久（秒）。
+func idle_spots(night: bool) -> Array:
+	var S := func(x, y, face, pose, emote, dur): return {"pos": Vector2(x, y), "face": face, "pose": pose, "emote": emote, "dur": dur}
+	var out := [
+		S.call(640, 500, 1, "look", "sparkle" if night else "", 3.2),      # 在岸边看水
+		S.call(860, 498, 1, "look", "", 3.0),
+		S.call(352, 576, 1, "bend", "flower", 2.6),                         # 蹲下闻花
+		S.call(590, 648, 1, "bend", "flower", 2.6),
+		S.call(862, 626, 1, "bend", "flower", 2.6),
+		S.call(744, 626, 1, "reach", "sparkle", 2.8) if night else null,     # 夜里伸手碰萤火虫
+		S.call(812, 612, 1, "reach", "sparkle", 2.8) if night else null,
+		S.call(566, 522, 3, "look", "heart" if night else "", 2.6),          # 看灯笼
+
+	]
+	return out.filter(func(s): return s != null)

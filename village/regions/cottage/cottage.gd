@@ -1,0 +1,189 @@
+extends "res://village/regions/region.gd"
+## 小屋里面：炉火、沙发、床、书桌上的手账、睡着的小狗。
+## 一屏大小，镜头不动。夜里屋里靠炉火和灯照亮，月光从两扇窗斜斜落在地板上。
+
+const ART := "res://village/art/inside/"
+const MOON_COLOR := Vector3(0.62, 0.74, 1.0)
+
+var fire: Sprite2D
+var fire_mat: ShaderMaterial
+var moon_mats: Array[ShaderMaterial] = []
+var night_glass: Sprite2D
+var seated_time := 0.0
+var _fire_t := 0.0
+
+
+func _ready() -> void:
+	art_dir = ART
+	load_layout("res://village/regions/cottage/layout.json")
+	var room := Sprite2D.new()
+	room.texture = load(ART + "room.png")
+	room.centered = false
+	room.z_index = -990
+	add_child(room)
+	night_glass = Sprite2D.new()
+	night_glass.texture = load(ART + "windows_night.png")
+	night_glass.centered = false
+	night_glass.z_index = -985
+	night_glass.material = unshaded()
+	add_child(night_glass)
+	for key in ["fireplace", "bookshelf", "kitchen", "desk", "dog_bed", "floor_lamp", "sofa", "table", "bed"]:
+		var s := place(key, Vector2(layout[key][0], layout[key][1]))
+		if key in ["fireplace", "bookshelf", "kitchen"]:
+			s.z_index = 100           # 靠后墙的东西永远在人后面
+	var dog := place("dog", Vector2(layout["dog"][0], layout["dog"][1]))
+	if dog:
+		dog.z_index = 161
+	for p in layout["plants"]:
+		place("plant", Vector2(p[0], p[1]))
+	# 炉火：三帧轮播，不受室内光影响；地上一大圈会呼吸的暖光
+	fire = Sprite2D.new()
+	fire.texture = tex("fire")
+	fire.region_enabled = true
+	fire.region_rect = Rect2(0, 0, 44, 34)
+	fire.centered = false
+	fire.position = Vector2(layout["fire"][0], layout["fire"][1])
+	fire.z_index = 101
+	fire.material = unshaded()
+	add_child(fire)
+	lamp(Vector2(320, 160), "", Vector2.ZERO, 0, Vector2i(380, 250))
+	fire_mat = lamp_mats[-1]
+	var fl: Array = layout["floor_lamp"]
+	lamp(Vector2(fl[0], fl[1] - 2), "floor_lamp_glass", Vector2(fl[0] - 9, fl[1] - 64), int(fl[1]) + 1, Vector2i(96, 48))
+	lamp_mats[-1].set_shader_parameter("boost", 1.7)
+	var d: Array = layout["desk"]
+	lamp(Vector2(d[0] + 24, d[1] + 4), "", Vector2.ZERO, 0, Vector2i(90, 56))
+	# 月光：从窗格里斜斜落到地板上的一块光，带十字窗格的暗线
+	var beam_shader: Shader = load("res://village/shaders/light_mask.gdshader")
+	for w in layout["windows"]:
+		var beam := Sprite2D.new()
+		beam.texture = load(ART + "moonbeam.png")
+		beam.centered = false
+		beam.position = Vector2(w[0] + 10, 132)
+		beam.z_index = 900
+		var m := ShaderMaterial.new()
+		m.shader = beam_shader
+		beam.material = m
+		add_child(beam)
+		moon_mats.append(m)
+	# 墙上两个人的东西
+	for key in layout.get("wall", {}):
+		var at: Array = layout["wall"][key]
+		var s := place(key, Vector2(at[0], at[1]))
+		if s:
+			s.z_index = 99
+	_build_collision()
+
+
+func _build_collision() -> void:
+	body(rect_pts(Rect2(0, 0, 640, 118)))                       # 后墙
+	body(rect_pts(Rect2(0, 0, 42, 360)))
+	body(rect_pts(Rect2(598, 0, 42, 360)))
+	body(rect_pts(Rect2(0, 330, 296, 30)))
+	body(rect_pts(Rect2(344, 330, 296, 30)))
+	body(rect_pts(Rect2(296, 352, 48, 8)))
+	var foot := {"sofa": Vector2(112, 18), "table": Vector2(96, 22), "bed": Vector2(104, 96), "desk": Vector2(64, 16),
+		"kitchen": Vector2(116, 14), "floor_lamp": Vector2(14, 6)}
+	for key in foot:
+		var at := Vector2(layout[key][0], layout[key][1])
+		var sz: Vector2 = foot[key]
+		body(rect_pts(Rect2(at.x - sz.x / 2, at.y - sz.y, sz.x, sz.y)))
+	for p in layout["plants"]:
+		body(rect_pts(Rect2(p[0] - 8, p[1] - 6, 16, 6)))
+
+
+func tint(hour: float) -> Color:
+	# 屋里不跟着外面黑下去：白天暖白，夜里压暗一些，主要靠炉火和灯
+	var night: float = game.SKY.night_at(hour)
+	return Color(1.0, 0.97, 0.92).lerp(Color(0.6, 0.55, 0.62), night)
+
+
+func set_time(_hour: float, night: float) -> void:
+	set_lamps(maxf(night, 0.55))           # 屋里的灯白天也亮着一点
+	night_glass.visible = night > 0.5
+	for m in moon_mats:
+		m.set_shader_parameter("strength", smoothstep(0.6, 1.0, night))
+
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(game) or game.hero == null or camera == null:
+		return
+	update_camera(delta)
+	check_exits()
+	_fire_t += delta
+	fire.region_rect = Rect2((int(_fire_t * 8.0) % 3) * 44, 0, 44, 34)
+	fire_mat.set_shader_parameter("strength", 1.0 + sin(_fire_t * 7.0) * 0.05 + sin(_fire_t * 13.0) * 0.03)
+	if game.hero.seated:
+		seated_time += delta
+		if seated_time > 4.0 and not game.partner.leaning:
+			game.partner.leaning = true
+			game.hero.leaning = true
+		prompt.visible = false
+		return
+	var near := _nearest()
+	match near:
+		"sofa":
+			show_prompt(Vector2(layout["sofa"][0], layout["sofa"][1] - 64), true)
+		"bed":
+			show_prompt(Vector2(layout["bed"][0], layout["bed"][1] - 104), true)
+		"desk":
+			show_prompt(Vector2(layout["desk"][0], layout["desk"][1] - 60), true)
+		_:
+			prompt.visible = false
+
+
+func _nearest() -> String:
+	var hp: Vector2 = game.hero.position
+	var spots := {"sofa": layout["seat"]["stand"], "bed": layout["bed_spot"], "desk": layout["desk_spot"]}
+	for key in spots:
+		var p: Array = spots[key]
+		if hp.distance_to(Vector2(p[0], p[1])) < 30.0:
+			return key
+	return ""
+
+
+func sit_together() -> void:
+	var s: Dictionary = layout["seat"]
+	game.hero.sit(Vector2(s["hero"][0], s["hero"][1]))
+	game.partner.sit(Vector2(s["partner"][0], s["partner"][1]))
+	seated_time = 0.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_E, KEY_SPACE]):
+		return
+	if game.hero.seated:
+		var st: Array = layout["seat"]["stand"]
+		game.hero.stand(Vector2(st[0] - 14, st[1]))
+		game.partner.stand(Vector2(st[0] + 16, st[1] + 4))
+		get_viewport().set_input_as_handled()
+		return
+	match _nearest():
+		"sofa":
+			sit_together()
+		"bed":
+			game.sleep_until(7.0)
+		"desk":
+			game.journal.open()
+		_:
+			return
+	get_viewport().set_input_as_handled()
+
+
+func ambience(night: float) -> Dictionary:
+	return {"amb_fire": 0.9, "amb_night": night * 0.15}
+
+
+## 她自己找事做的地方：站哪儿、朝哪边、什么动作、头上冒什么泡泡、待多久（秒）。
+func idle_spots(night: bool) -> Array:
+	var S := func(x, y, face, pose, emote, dur): return {"pos": Vector2(x, y), "face": face, "pose": pose, "emote": emote, "dur": dur}
+	var out := [
+		S.call(440, 168, 3, "pet", "heart", 3.4),                          # 摸摸狗
+		S.call(300, 156, 1, "reach", "sparkle", 3.0),                       # 在炉火前烤手
+		S.call(380, 136, 1, "look", "heart", 2.8),                          # 看墙上的照片
+		S.call(214, 146, 1, "reach", "note", 2.8),                          # 翻书架
+		S.call(540, 156, 1, "reach", "note", 3.0),                          # 在灶台边哼歌
+		S.call(560, 332, 2, "reach", "", 2.2),                              # 给盆栽浇水
+
+	]
+	return out.filter(func(s): return s != null)
