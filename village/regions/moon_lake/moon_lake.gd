@@ -43,10 +43,13 @@ func _build_ground() -> void:
 	wm.set_shader_parameter("art_size", Vector2(SIZE))
 	water.material = wm
 	water_mat = wm
+	if snow:
+		wm.set_shader_parameter("ice", 1.0)
+		wm.set_shader_parameter("ice_tex", load("res://village/art/snow/moon_lake/ice.png"))
 	add_child(water)
 	var ground := Sprite2D.new()
 	ground.name = "Ground"
-	ground.texture = load(ART + "ground.png")
+	ground.texture = tex("ground")
 	ground.centered = false
 	ground.z_index = -990
 	add_child(ground)
@@ -106,14 +109,18 @@ func _build_props() -> void:
 	for r in layout["reeds"]:
 		reflect(place("reeds_%d" % int(r[2]), Vector2(r[0], r[1]), int(r[0]) % 2 == 0), 34.0)
 	for l in layout["lilies"]:
-		place("lily_%d" % int(l[2]), Vector2(l[0], l[1])).z_index = -955
+		var lily := place("lily_%d" % int(l[2]), Vector2(l[0], l[1]))
+		if lily:
+			lily.z_index = -955
 	for f in layout["flora"]:
 		var s := place(String(f[0]), Vector2(f[1], f[2]), bool(f[3]))
-		if String(f[0]) in ["oak", "tree_small", "tree_blossom", "bush_wide"]:
+		if s and String(f[0]) in ["oak", "tree_small", "tree_blossom", "bush_wide"]:
 			see_through.append(s)
 	for b in layout["bushes_fg"]:
 		place("bush_wide", Vector2(b[0], b[1]), String(b[2]) == "right", 400)
 	place("bench", Vector2(layout["bench"][0], layout["bench"][1]))
+	if snow:
+		_build_winter()
 	var li := 0
 	for l in layout["lanterns"]:
 		var at := Vector2(l[0], l[1])
@@ -123,6 +130,22 @@ func _build_props() -> void:
 		glass("lantern_glass", g_at, int(at.y) + 1, flip)
 		lamp(g_at + Vector2(8, 30), 150.0, 0.62, Vector3(1.0, 0.76, 0.40))
 		li += 1
+
+
+## 雪天才有的几样：路边一个雪人，长椅两头各一盏雪灯。
+func _build_winter() -> void:
+	place("snowman", Vector2(726, 632))
+	body(ellipse_pts(Vector2(726, 628), Vector2(14, 5)))
+	for x in [632, 776]:
+		var at := Vector2(x, 546)
+		var s := place("snow_lantern", at)
+		glass("snow_lantern_glass", at + s.offset, int(at.y) + 1)
+		lamp(at + Vector2(0, -6), 74.0, 0.62)
+
+
+func on_snow(p: Vector2) -> bool:
+	var w: Array = layout["pier_walk"]
+	return snow and not Rect2(w[0] - 4, w[1], w[2] + 8, w[3]).has_point(p)
 
 
 ## 溪水在落差处翻白、在入湖口散开：两团像素水花粒子，按 12 帧/秒取整移动。
@@ -186,7 +209,7 @@ func _blink_fireflies(night: float) -> void:
 	for s in resting:
 		var v := sin(t * float(s.get_meta("speed")) + float(s.get_meta("phase")))
 		# 三档：灭、只亮中心一点、亮一圈。按 12 帧/秒取整，不做半透明。
-		s.visible = night > 0.6 and v > -0.2
+		s.visible = night > 0.6 and v > -0.2 and not snow
 		s.region_enabled = v < 0.55
 		s.region_rect = Rect2(1, 1, 1, 1)
 
@@ -204,8 +227,8 @@ func set_time(hour: float, night: float) -> void:
 		var c: Vector2 = camera.position
 		water_mat.set_shader_parameter("moon_at", Vector2(clampf(c.x + 18.0, 600.0, 900.0), clampf(c.y - game.view.y * 0.30, 70.0, 330.0)).round())
 	set_lamps(night)
-	fireflies.emitting = night > 0.6
-	fireflies.visible = night > 0.3
+	fireflies.emitting = night > 0.6 and not snow
+	fireflies.visible = night > 0.3 and not snow
 
 
 # --- 碰撞 ---------------------------------------------------------------------
@@ -341,6 +364,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func ambience(night: float) -> Dictionary:
 	var hp: Vector2 = game.hero.position
+	if snow:
+		return {"amb_snow": 1.0, "amb_stream": clampf(1.0 - game.hero.position.distance_to(Vector2(layout["cascade"][0], layout["cascade"][1])) / 500.0, 0.05, 1.0) * 0.5}
 	var near_stream := clampf(1.0 - hp.distance_to(Vector2(layout["cascade"][0], layout["cascade"][1])) / 500.0, 0.1, 1.0)
 	return {"amb_night": night, "amb_lake_day": 1.0 - night, "amb_stream": near_stream * 0.7}
 

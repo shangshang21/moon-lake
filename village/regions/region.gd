@@ -10,6 +10,8 @@ extends Node2D
 const WARM := Vector3(1.0, 0.66, 0.30)
 
 const RIM := preload("res://village/shaders/rim.tres")
+const FOOTPRINTS := preload("res://village/regions/footprints.gd")
+const SNOWFALL := preload("res://village/shaders/snowfall.gdshader")
 
 var game: Node
 var layout: Dictionary
@@ -23,6 +25,9 @@ var lamp_level := 0.0
 var lamp_glass: Array[CanvasItem] = []
 var see_through: Array[Sprite2D] = []   # 会挡住人的大树：人走到后面就变淡
 var fireflies: CPUParticles2D
+var snow := false                       # 今天下不下雪；下的话，摆设先去 art/snow 里找冬天那一版
+var outdoors := true
+var _snowfall: ColorRect
 var _cam_pos := Vector2.ZERO
 var _leaving := false
 
@@ -30,6 +35,7 @@ var _leaving := false
 func load_layout(path: String) -> void:
 	layout = JSON.parse_string(FileAccess.get_file_as_string(path))
 	SIZE = Vector2i(layout["size"][0], layout["size"][1])
+	snow = outdoors and game.snowy
 	bodies = Node2D.new()
 	bodies.name = "Collision"
 	add_child(bodies)
@@ -39,7 +45,10 @@ func load_layout(path: String) -> void:
 
 func tex(name_key: String) -> Texture2D:
 	# 先找本区域的图，找不到再用月见湖的通用摆设（树、灌木、石头……）
-	for dir in [art_dir, "res://village/art/moon_lake/"]:
+	var dirs := [art_dir, "res://village/art/moon_lake/"]
+	if snow:
+		dirs = [art_dir.replace("village/art/", "village/art/snow/"), "res://village/art/snow/moon_lake/"] + dirs
+	for dir in dirs:
 		var path: String = dir + name_key + ".png"
 		if ResourceLoader.exists(path):
 			return load(path)
@@ -48,6 +57,12 @@ func tex(name_key: String) -> Texture2D:
 
 ## 以“脚底中点”为锚放一个精灵；z 按脚底的 y 排序，人走到后面就被挡住。
 func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Sprite2D:
+	if snow:
+		if name_key == "dog_sleep":
+			foot = Vector2(664, 582)
+		name_key = _winter(name_key, foot)
+		if name_key == "":
+			return null
 	var t := tex(name_key)
 	if t == null:
 		return null
@@ -62,6 +77,55 @@ func place(name_key: String, foot: Vector2, flip := false, z_offset := 0) -> Spr
 	s.material = RIM
 	add_child(s)
 	return s
+
+
+## 小花小草在雪天换成别的：有的只剩一撮干草，有的成了一个小雪包，大多数埋在雪底下。
+const BURIED := ["daisy", "primrose", "buttercup", "lupin", "forget", "clover", "tiny_white", "tiny_yellow", "mush_red", "mush_brown", "tuft_0", "tuft_1", "tuft_2", "picnic", "flowerbush"]
+
+
+func _winter(name_key: String, foot: Vector2) -> String:
+	if name_key.begins_with("lily"):
+		return ""
+	if name_key == "dog_sleep":          # 下雪天狗可不睡外头，它要玩
+		return "dog_stand"
+	if not name_key in BURIED:
+		return name_key
+	var h := int(foot.x * 7.0 + foot.y * 13.0) % 20
+	if name_key.begins_with("t") or name_key == "clover":
+		return "drygrass" if h < 3 else ""
+	return ["drygrass", "drygrass", "drygrass", "seedling", "seedling", "drift_small", "drift_small", "drift_wide"][h] if h < 8 else ""
+
+
+## 脚下是不是雪：小路、栈桥这些地方由各处自己排除。
+func on_snow(_p: Vector2) -> bool:
+	return snow
+
+
+func _build_snow() -> void:
+	if not snow:
+		return
+	var f := FOOTPRINTS.new()
+	f.region = self
+	add_child(f)
+	_snowfall = ColorRect.new()
+	_snowfall.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_snowfall.z_index = 1900
+	var m := ShaderMaterial.new()
+	m.shader = SNOWFALL
+	_snowfall.material = m
+	add_child(_snowfall)
+
+
+func _move_snow() -> void:
+	if _snowfall == null:
+		return
+	var at: Vector2 = camera.position - (game.view / 2.0).floor()
+	_snowfall.position = at
+	_snowfall.size = game.view
+	var m := _snowfall.material as ShaderMaterial
+	m.set_shader_parameter("view", game.view)
+	m.set_shader_parameter("origin", at)
+	m.set_shader_parameter("night", game.SKY.night_at(game.clock.hour))
 
 
 func unshaded() -> CanvasItemMaterial:
@@ -199,6 +263,7 @@ func update_camera(delta: float) -> void:
 	_part_leaves(delta)
 	_cam_pos = _cam_pos.lerp(_clamp_view(camera_target()), 1.0 - exp(-delta * camera_speed()))
 	camera.position = _cam_pos.round()
+	_move_snow()
 
 
 # --- 进出 -----------------------------------------------------------------------
@@ -223,7 +288,9 @@ func enter(from: String) -> void:
 	prompt.visible = false
 	prompt.material = unshaded()
 	add_child(prompt)
+	_build_snow()
 	snap_camera()
+	_move_snow()
 
 
 func show_prompt(at: Vector2, on: bool) -> void:

@@ -112,6 +112,10 @@ def sfx():
     # 人和界面
     for k in range(3):
         write(f"step_grass_{k}", noise_burst(0.09, 1400 + k * 200, a=0.004, d=0.025, seed=20 + k), 0.18)
+        # 踩雪：先轻轻一压，再是一串细碎的咯吱
+        write(f"step_snow_{k}", mix(noise_burst(0.10, 900 + k * 90, a=0.012, d=0.035, seed=60 + k),
+                                    noise_burst(0.11, 3600, a=0.02, d=0.03, seed=64 + k, hp=1300),
+                                    noise_burst(0.05, 4200, a=0.004, d=0.014, seed=68 + k, hp=1800), offsets=[0, 0.02, 0.075]), 0.20)
         write(f"step_wood_{k}", mix(tone(0.08, 180 + k * 15, None, a=0.001, d=0.02, harm=(1, 0.5)),
                                     noise_burst(0.06, 2500, d=0.012, seed=30 + k)), 0.22)
     write("page", noise_burst(0.35, 5000, a=0.05, d=0.1, seed=40, hp=1500), 0.35)
@@ -211,6 +215,7 @@ def ambience():
     write("amb_lake_day", loop_seamless(mix(water_lap(), [v * 0.5 for v in birds()])), 0.3)
     write("amb_stream", loop_seamless(stream()), 0.25)
     write("amb_yard_day", loop_seamless(mix(birds(), [v * 0.6 for v in wind()])), 0.25)
+    write("amb_snow", loop_seamless(mix([v * 0.8 for v in wind()], [v * 0.22 for v in water_lap()])), 0.16)      # 雪夜：没有虫鸣，只剩风
     write("amb_fire", loop_seamless(fire()), 0.35)
 
 

@@ -146,7 +146,7 @@ func _build() -> void:
 
 
 func _left_page() -> void:
-	var season := _sprite("seasons", Vector2(26, 24), Rect2(0, 0, 7, 7))
+	var season := _sprite("seasons", Vector2(26, 24), Rect2(21 if game.snowy else 0, 0, 7, 7))
 	book.add_child(season)
 	var title := FONTS.label("春 · 第三日", INK, 16)
 	title.position = Vector2(38, 17)

@@ -281,7 +281,8 @@ func _footstep() -> void:
 		var p: Dictionary = game.region.layout["pier"]
 		wood = position.x > p["x"] and position.x < p["x"] + p["w"] and position.y < p["y"] + p["h"]
 	_step_k = (_step_k + 1) % 3
-	game.sfx(("step_wood_%d" if wood else "step_grass_%d") % _step_k, -6.0, 0.1)
+	var kind := "wood" if wood else ("snow" if game.snowy and game.region_id != "cottage" else "grass")
+	game.sfx("step_%s_%d" % [kind, _step_k], -6.0, 0.1)
 
 
 ## 干活：蹲下（播种、收菜）或提着水壶（浇水），持续一小会儿再起身。

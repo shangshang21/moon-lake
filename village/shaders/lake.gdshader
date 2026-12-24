@@ -10,6 +10,8 @@ uniform vec2 art_size = vec2(1280.0, 720.0);
 uniform float night = 1.0;
 uniform float dusk = 0.0;
 uniform float moon = 1.0;          // 月光强弱
+uniform float ice = 0.0;             // 雪天岸边结一圈薄冰，湖心还是水
+uniform sampler2D ice_tex : filter_nearest, repeat_enable;
 uniform vec2 moon_at = vec2(772.0, 120.0);
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
@@ -86,6 +88,15 @@ void fragment() {
 			float hh = hash(id + 31.0), tw = sin(t * (0.7 + hh * 1.6) + hh * 60.0);
 			if (hh > 0.55 && depth > 10.0 && tw > 0.2 && (px == sp || (hh > 0.93 && tw > 0.8 && length(px - sp) < 1.1))) col = mix(col, vec3(0.86, 0.86, 1.0), moon * 0.85);
 		}
+	}
+	if (ice > 0.5 && f.g < 0.02) {
+		// 冰的边缘是碎的：大块起伏加小缺口；边上一道亮，再往外一道暗，像有厚度
+		float reach = 15.0 + (vn(px / vec2(46.0, 24.0)) - 0.5) * 30.0 + (vn(px / vec2(11.0, 7.0)) - 0.5) * 11.0;
+		if (depth < reach) {
+			vec3 c = texture(ice_tex, (px + 0.5) / 156.0).rgb;
+			vec3 lit = pick(vec3(0.93, 0.97, 1.0), vec3(1.0, 0.86, 0.84), vec3(0.45, 0.47, 0.86));
+			col = c * lit; if (depth > reach - 1.6) col = min(col * 1.16 + 0.04, vec3(1.0));
+		} else if (depth < reach + 2.2) col *= 0.72;
 	}
 	COLOR = vec4(col, 1.0);
 }

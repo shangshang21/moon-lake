@@ -10,6 +10,7 @@ const FARM := preload("res://village/core/farm.gd")
 const HOTBAR := preload("res://village/ui/hotbar.gd")
 const SKY := preload("res://village/core/sky.gd")
 const SAVE := preload("res://village/core/save.gd")
+const WEATHER := preload("res://village/core/weather.gd")
 const TOUCH := preload("res://village/ui/touch.gd")
 const REGIONS := {
 	"moon_lake": "res://village/regions/moon_lake/moon_lake.gd",
@@ -36,12 +37,14 @@ var view := Vector2(640, 360)     # 镜头看得到多大一块（游戏像素�
 signal view_changed
 var touch_dir := Vector2.ZERO    # 触屏摇杆的方向（-1..1）
 var fish_best := {}              # 每种鱼钓到过的最大尺寸
+var snowy := false              # 今天下不下雪，进游戏时定一次
 var saving := false             # 正常开游戏才读写存档；带测试参数时不碰
 var _frames := 0
 
 
 func _ready() -> void:
 	_parse_args()
+	snowy = WEATHER.snowy(qa)
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
 	clock = CLOCK.new()
@@ -75,6 +78,7 @@ func _ready() -> void:
 	add_child(hud_layer)
 	var hud := HUD.new()
 	hud.game = self
+	hud.season = 3 if snowy else 0
 	hud_layer.add_child(hud)
 	hotbar = HOTBAR.new()
 	hotbar.game = self
@@ -399,6 +403,7 @@ func _light() -> void:
 	m.set_shader_parameter("hue", hues)
 	m.set_shader_parameter("view", view)
 	m.set_shader_parameter("ambient", Vector3(sky_tint.color.r, sky_tint.color.g, sky_tint.color.b))
+	m.set_shader_parameter("snow", 1.0 if snowy and region_id != "cottage" else 0.0)
 	m.set_shader_parameter("vignette", 0.08 + 0.18 * night)
 	var outside: bool = region_id != "cottage"
 	RenderingServer.global_shader_parameter_set("moon_rim", smoothstep(0.55, 0.95, night) if outside else 0.0)

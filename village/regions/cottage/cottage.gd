@@ -15,6 +15,7 @@ var _fire_t := 0.0
 
 func _ready() -> void:
 	art_dir = ART
+	outdoors = false
 	load_layout("res://village/regions/cottage/layout.json")
 	var room := Sprite2D.new()
 	room.texture = load(ART + "room.png")

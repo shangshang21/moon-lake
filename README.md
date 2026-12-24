@@ -15,6 +15,7 @@ https://shangshang21.github.io/moon-lake/play/
 | 是什么 | 一座湖边小村：两个人，一只狗，一座小屋，一片菜地，一条栈桥 |
 | 能做什么 | 种菜，钓鱼，翻手账，睡到天亮；或者什么也不做，去长椅上坐着 |
 | 画面 | 真像素，一格就是一格。人、树、家具由图像模型起稿，脚本还原到格子上，再拼成地图 |
+| 冬天 | 平安夜到新年头三天一定下雪，冬天别的日子碰运气 |
 | 光 | 夜色、灯笼、炉火、月光、薄雾、水面，都是实时算的 |
 | 声音 | 两首小曲和所有音效都由代码合成 |
 | 引擎 | Godot 4.7.2 |
@@ -27,6 +28,19 @@ https://shangshang21.github.io/moon-lake/play/
 | ![在栈桥尽头钓鱼](docs/fishing.webp) | ![下午的菜园](docs/garden.png) |
 | ![亮着灯的小屋](docs/house-night.png) | ![白天的湖](docs/day.png) |
 | ![布面手账](docs/journal.png) | |
+
+## 下雪的时候
+
+| | |
+|---|---|
+| ![雪夜的长椅](docs/snow-lake.png) | ![雪夜的小屋](docs/snow-yard.png) |
+| ![白天的雪](docs/snow-day.png) | |
+
+看的是你那边的日期。12 月 24 日到 1 月 3 日一定下，12 月中到二月底的其他日子，大约三天里有一天下。等不及的话，在网址后面加 `?snow=1`：
+
+https://shangshang21.github.io/moon-lake/play/?snow=1
+
+树、小屋、石头都换了冬天的样子，湖边结一圈薄冰。踩过的地方有脚印，过一会儿雪会把它盖上。灯照在雪上也重新算过：雪本来就白，再加光会糊成一片，所以只压亮度，不压颜色，雪才会被照成暖橙。
 
 ## 怎么玩
 
@@ -63,6 +77,7 @@ python -m pip install pillow numpy scipy
 python tools/art/lake.py
 python tools/art/home.py
 python tools/art/actors.py
+python tools/art/snow.py
 python tools/audio/bgm.py
 ```
 

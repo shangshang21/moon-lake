@@ -12,11 +12,13 @@ canvas{display:block;outline:0}
 h1{font-size:44px;letter-spacing:.2em;margin:0 0 0 .2em;font-weight:600}p{margin:0;max-width:26em}
 button{font:inherit;font-size:18px;color:#1a1626;background:#f2d58c;border:0;border-radius:4px;min-height:52px;padding:0 34px;cursor:pointer}button:disabled{background:#59586b;color:#d8d3e4;cursor:default}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}@media(orientation:portrait){#cover{background-image:url(cover-tall.png);justify-content:flex-start;padding-top:13vh}}
+.snow #cover{background-image:url(cover-snow.png)}@media(orientation:portrait){.snow #cover{background-image:url(cover-snow-tall.png)}}
 </style></head><body><canvas id="canvas" tabindex="0"></canvas>
+<script>/* 今天下不下雪，规则和 village/core/weather.gd 一样 */{const d=new Date,m=d.getMonth()+1,k=d.getDate(),q=new URLSearchParams(location.search).get("snow");if(q?q!=="0":m==12&&k>=24||m==1&&k<=3||(m==12&&k>=10||m<3)&&(k*7+m*5)%3==0)document.documentElement.classList.add("snow")}</script>
 <div id="cover"><h1>月见湖</h1><p>两个人，一只狗，一座湖边的小屋。种菜、钓鱼，或者什么也不做，去长椅上坐着。</p>
 <button id="go" disabled>正在取 0%</button><p id="how"></p></div>
 <script src="index.js"></script><script>
-const G={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3338964,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},b=document.getElementById('go'),c=document.getElementById('cover'),how=document.getElementById('how');
+const G={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3864812,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},b=document.getElementById('go'),c=document.getElementById('cover'),how=document.getElementById('how');
 const total=Object.values(G.fileSizes||{}).reduce((a,x)=>a+x,0);
 G.onProgress=(n,t)=>{if(b.disabled&&/正在取/.test(b.textContent))b.textContent='正在取 '+Math.min(99,Math.round(100*n/(t||total)))+'%'};
 const e=new Engine(G);
