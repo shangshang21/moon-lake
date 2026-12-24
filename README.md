@@ -6,7 +6,7 @@
 
 https://shangshang21.github.io/moon-lake/play/
 
-第一次打开要取约 16 MB，之后会快一些。
+第一次打开要取约 18 MB，之后会快一些。
 
 ## 速览
 
@@ -19,7 +19,7 @@ https://shangshang21.github.io/moon-lake/play/
 | 冬天 | 平安夜到新年头三天一定下雪，冬天别的日子碰运气 |
 | 昼夜 | 冬天五点出头太阳就落，夏天快八点还有晚霞 |
 | 光 | 夜色、灯笼、炉火、月光、薄雾、水面，都是实时算的 |
-| 声音 | 三首原创小曲。湖边和屋里的两首、所有音效由代码合成；馆子那首用真乐器的录音弹的 |
+| 声音 | 三首原创小曲，用真乐器的录音弹的：夜里是慢爵士钢琴，白天是吉他和长笛，馆子里开着收音机。音效由代码合成 |
 | 引擎 | Godot 4.7.2 |
 
 ## 几个画面
@@ -169,7 +169,8 @@ python tools/art/lane.py
 python tools/art/snow.py
 python tools/art/nature.py
 python tools/audio/sfx.py
-python tools/audio/bgm.py
+python tools/audio/tune_lake.py    # 只写出谱子
+python tools/audio/tune_shop.py
 ```
 
 | 文件夹 | 里面是什么 |
@@ -177,7 +178,7 @@ python tools/audio/bgm.py
 | [village](village) | 游戏本体 |
 | [tools/art](tools/art) | 切图、对齐格子、拼地图的脚本，原稿在 sheets 里 |
 | [tools/pixel](tools/pixel) | 上一版的画图脚本；湖的形状和界面小图还用它 |
-| [tools/audio](tools/audio) | 合成音乐和音效的脚本，馆子那首曲子的谱子和[乐器来源](tools/audio/README.md) |
+| [tools/audio](tools/audio) | 合成音乐和音效的脚本，三首曲子的谱子和[乐器来源](tools/audio/README.md) |
 | [play](play) | 导出好的网页版 |
 
 尚尚定方向和验收，Claude 写代码、做光影、拼地图、配乐，GPT 画人物、摆设和村口馆子的原稿，湖对岸的渔夫、屋子和船是 Gemini 起的稿。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。

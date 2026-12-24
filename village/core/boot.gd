@@ -388,7 +388,7 @@ func _music_tick(delta: float) -> void:
 		return
 	if _music == null:
 		_music = AudioStreamPlayer.new()
-		_music.volume_db = -9.0
+		_music.volume_db = -13.0
 		add_child(_music)
 		_music.finished.connect(func(): _music_wait = randf_range(35.0, 80.0))
 	var shop: bool = region_id == "lane" and market.open(clock.hour)      # 馆子里开着收音机，换那一首
@@ -412,8 +412,8 @@ func _music_tick(delta: float) -> void:
 		return
 	_music_wait = 9999.0
 	_radio = shop
-	_music.volume_db = -14.0 if shop else -9.0
-	_music.stream = load("res://village/audio/bgm_shop.ogg") if shop else load("res://village/audio/%s.wav" % ("bgm_night" if is_night() else "bgm_day"))
+	_music.volume_db = -14.0 if shop else -13.0
+	_music.stream = load("res://village/audio/%s.ogg" % ("bgm_shop" if shop else ("bgm_night" if is_night() else "bgm_day")))
 	_music.play()
 	if qa.has("sfxlog"):
 		print("MUSIC ", _music.stream.resource_path, " ", _music.stream.get_length())

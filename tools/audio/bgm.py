@@ -13,7 +13,7 @@ import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "village/audio"
+OUT = ROOT / "tools/audio/old"      # 早先的合成版，游戏里已经换成 tune_lake.py 那两首
 SR = 22050
 
 
