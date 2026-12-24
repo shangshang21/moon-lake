@@ -39,6 +39,7 @@ var _lost := 0.0
 var _waiting := false                     # 还在门那头，等他们先进去
 var _door := Vector2.ZERO
 var _wet := 0.0
+var _scared := 0.0                        # 外头放炮：贴到人脚边趴着，抖
 var _petted := 0.0                        # 刚摸过，提示先收起来，别一直挂在头上
 
 
@@ -171,6 +172,7 @@ func _physics_process(delta: float) -> void:
 	collision_mask = 1 if collision_layer == 0 else 3
 	if not in_bed:
 		_make_way(delta)
+	_fear(delta, gap)
 	if not joined:
 		if gap < 66.0:                      # 听见脚步声：抬头，伸个懒腰，摇着尾巴过来
 			joined = true
@@ -190,6 +192,25 @@ func _physics_process(delta: float) -> void:
 				_do(n[0], n[1], plan)
 	_draw_dog()
 	_offer(gap)
+
+
+## 放炮了：跑到人脚边趴下，一声一哆嗦。摸摸它就好一点。
+func _fear(delta: float, gap: float) -> void:
+	_scared -= delta
+	if not joined or in_bed or state == "pet" or _petted > 3.0 or not game.party.loud() or not game.region.outdoors:
+		return
+	if state == "go" and _speed == 126.0 or state == "lie" and gap < 62.0:
+		_scared = 2.0
+		left = maxf(left, 2.0)
+		return
+	if gap < 48.0:
+		_do("lie", 4.0)
+		return
+	for o in [Vector2(28, 10), Vector2(-28, 10), Vector2(0, 26), Vector2(34, -6), Vector2(-34, -6)] if not game.hero.seated else [Vector2(-50, 24), Vector2(66, 22), Vector2(-62, 14), Vector2(-40, 40), Vector2(14, 58)]:
+		var p: Vector2 = game.hero.position + o
+		if _free(p):
+			_go([p] if _sees(position, p) else _route(p), 126.0, [["lie", 5.0]])
+			return
 
 
 func _walk(delta: float, gap: float) -> void:
@@ -430,6 +451,8 @@ func _draw_dog() -> void:
 		_flip = game.hero.position.x > position.x
 	var p: Array = POSES["happy" if state == "pet" and not in_bed else ("lie" if state == "pet" else state)]
 	_frame(p[0][int(_t * p[1]) % p[0].size()])
+	if state == "lie" and _scared > 0.0 and game.party.quiet < 1.6:
+		sprite.offset.x += [0, 1, 0, -1][int(_t * 22.0) % 4]
 	if state == "shake":
 		sprite.offset.x += [-1, 0, 1, 0][int(_t * 26.0) % 4]
 	elif state == "sniff":

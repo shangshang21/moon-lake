@@ -175,6 +175,13 @@ func doing(h: float) -> String:
 		var k := String(game.qa["fisher"])
 		if k in ["mend", "fish", "hang", "look", "row", "inside", "shop"]:
 			return k
+	if game.party and game.party.eve() and not game.qa.has("fisher"):      # 大年夜
+		if h >= 20.2 and h < 20.4:
+			return "board"
+		if h >= 20.4 or h < 1.7:
+			return String(boat(h)["do"])
+		if h < 2.2:
+			return "inside"
 	var wet: bool = game.nature.drops > 0.12 or game.nature.flakes > 0.5 or game.nature.wind > 0.8
 	if h < 4.1 or h >= 23.0:
 		return "inside" if late and (h >= 23.0 or h < 1.4) else "sleep"
@@ -206,6 +213,13 @@ func boat(h: float) -> Dictionary:
 	if game.qa.get("fisher", "") == "row":
 		var u := fposmod(h * 3.0, 1.0)
 		return {"at": DOCK.lerp(SPOTS[5], u), "way": -1, "do": "row"}
+	if game.party and game.party.eve() and (h >= 20.4 or h < 1.7):
+		var mid: Vector2 = game.party.FROM
+		if h >= 20.4 and h < 20.7:
+			return {"at": DOCK.lerp(mid, smoothstep(0.0, 1.0, (h - 20.4) / 0.3)), "way": -1, "do": "row"}
+		if h >= 1.4 and h < 1.7:
+			return {"at": mid.lerp(DOCK, smoothstep(0.0, 1.0, (h - 1.4) / 0.3)), "way": 1, "do": "row"}
+		return {"at": mid, "way": -1, "do": "fire"}
 	if not out or h < leave or spots.size() < 2:
 		return {"at": DOCK, "way": -1, "do": ""}
 	var t1 := leave + _leg(DOCK, spots[0])
@@ -267,6 +281,8 @@ func say(h: float) -> String:
 		lines = ["桥没坏吧。", "没坏就行。"]
 	elif day == last_gift:
 		lines = ["拿错了。", "挂错门了，有什么好问的。"]
+	elif game.party.morning():
+		lines = ["昨晚？睡得早，没听见。", "受潮的东西，留着占地方。"]
 	elif jar:
 		lines = ["坛子？她自己忘这儿的。", "汤是咸了点。喝完了。"]
 	elif d == "shop":

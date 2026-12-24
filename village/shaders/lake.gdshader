@@ -14,6 +14,12 @@ global uniform float n_ice;             // 雪天岸边结一圈薄冰，湖心�
 uniform sampler2D ice_tex : filter_nearest, repeat_enable;
 uniform vec2 moon_at = vec2(772.0, 120.0);
 
+// 烟花只开在水里。boom：炸开的地方、过了几秒（负的是还在往上走）、哪一种；boom_hue：颜色、多大
+uniform int booms = 0;
+uniform vec4 boom[12];
+uniform vec4 boom_hue[12];
+uniform vec2 boom_from = vec2(790.0, 160.0);
+
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
 float vn(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -21,6 +27,57 @@ float vn(vec2 p) {
 }
 vec4 cell(vec2 p) { return texture(field, (p + 0.5) / art_size); }
 vec3 pick(vec3 d, vec3 u, vec3 n) { return mix(mix(d, u, dusk), n, night); }
+
+vec3 fireworks(vec2 px, float t, vec3 col) {
+	// 水波把每一行往左右推一点，隔几行断一下
+	vec2 p = px;
+	p.x += floor(sin(px.y * 0.85 + t * 2.6) * 1.1 + sin(px.y * 0.31 - t * 1.7) * 1.7 + 0.5);
+	float row = hash(vec2(floor(px.y / 2.0), floor(t * 5.0))) > 0.17 ? 1.0 : 0.30;
+	float dith = (mod(px.x + px.y * 2.0, 5.0) / 5.0 + vn(px / vec2(9.0, 3.0)) * 0.9 - 0.8) * 0.12;
+	for (int i = 0; i < booms; i++) {
+		vec2 c = boom[i].xy; float age = boom[i].z, size = boom_hue[i].w; int kind = int(boom[i].w + 0.5); vec3 hue = boom_hue[i].rgb;
+		if (age < 0.0) {
+			float u = 1.0 + age / 0.95, e = 1.0 - (1.0 - u) * (1.0 - u); vec2 head = mix(boom_from, c, e), dir = normalize(c - boom_from), rel = p - head;
+			float al = -dot(rel, dir), ac = abs(rel.x * dir.y - rel.y * dir.x), len = 26.0 * (1.0 - u * 0.65);
+			if (al > -1.5 && al < len && ac < (al < 2.0 ? 1.5 : 0.9)) col = mix(col, vec3(1.0, 0.86, 0.58), (1.0 - max(al, 0.0) / len) * row);
+			continue;
+		}
+		vec2 q = p - c; float r0 = length(q);
+		if (r0 > size * 2.3) continue;
+		float glow = exp(-length((px - c) * vec2(1.0, 1.1)) / (size * 0.52)) * (kind == 1 ? exp(-age * 0.8) * 0.8 : exp(-age * 1.7));
+		col += clamp(floor((glow + dith) * 9.0) / 9.0, 0.0, 1.0) * hue * 0.80;
+		if (r0 > size * 1.5) continue;
+		float life = kind == 1 ? 3.9 : (kind == 2 ? 2.3 : (kind == 3 ? 2.9 : (kind == 4 ? 4.6 : 2.4))), u = age / life;
+		if (age < 0.10) { if (r0 < 5.0 + age * 90.0) col = mix(col, vec3(1.0, 0.98, 0.90), 0.95 * row); continue; }
+		float ex = 1.0 - exp(-age * (kind == 1 ? 2.1 : 3.4)), big = size * ex, fade = 1.0 - (kind == 1 ? smoothstep(0.42, 0.86, u) : smoothstep(0.58, 1.0, u));
+		// 火星往下掉。水里是倒的，所以在画面上往上飘；越靠外掉得越多
+		float drop = (kind == 1 ? 11.0 * pow(age, 1.35) : 6.5 * age * age);
+		if (kind == 4) {                                             // 一条鱼
+			q.y += drop * 0.35;
+			for (int k = 0; k < 92; k++) {
+				float s = float(k) / 90.0 * 6.2831853; vec2 o = k >= 90 ? vec2(0.62, -0.10) : vec2(cos(s) - sin(s) * sin(s) * 0.7071, cos(s) * sin(s));
+				vec2 d = abs(q - o * vec2(big, big * 0.92));
+				if (max(d.x, d.y) < 1.6 && hash(vec2(float(k), floor(t * 9.0))) < fade * 1.1 + 0.02) col = mix(col, d.x + d.y < 1.3 || k >= 90 ? vec3(1.0, 0.96, 0.84) : hue, 0.96 * row);
+			}
+			continue;
+		}
+		q.y += drop * pow(clamp(r0 / max(big, 1.0), 0.0, 1.2), 1.6);
+		float r = length(q), ang = atan(q.y, q.x) / 6.2831853 + 0.5; vec3 best = vec3(0.0); float amt = 0.0;
+		int rings = kind == 2 ? 2 : (kind == 1 ? 3 : 4);
+		for (int k = 0; k < rings; k++) {
+			float fk = float(k), spokes = kind == 2 ? (k == 0 ? 30.0 : 9.0) : floor((kind == 1 ? 26.0 : 28.0) * (1.0 - fk * 0.21)), a = ang * spokes + fk * 0.37 + c.x * 0.013, s = mod(floor(a), spokes), h = hash(vec2(s + fk * 41.0, c.x + c.y));
+			float reach = big * (kind == 2 ? (k == 0 ? 1.0 : 0.30) : (1.0 - fk * 0.235) * (0.88 + 0.17 * h));
+			float off = (fract(a) - 0.5 - (h - 0.5) * (kind == 2 ? 0.0 : 0.55)) / spokes * 6.2831853 * r, tail = kind == 1 ? reach * 0.82 : (kind == 2 ? 3.0 : 5.0 + size * 0.42 * exp(-age * 1.1));
+			if (hash(vec2(s + fk * 17.0, floor(t * 12.0))) > fade + 0.04) continue;      // 快灭的时候一闪一闪
+			vec3 hot = kind == 3 && u > 0.38 ? mix(hue, vec3(1.0, 0.97, 0.88), step(0.45, hash(vec2(s, floor(t * 10.0) + fk)))) : (k == rings - 1 && kind == 0 ? mix(hue, vec3(1.0, 0.95, 0.8), 0.6) : hue);
+			hot = mix(vec3(1.0, 0.98, 0.90), hot, smoothstep(0.08, 0.40, age));
+			if (abs(off) < 1.55 && abs(r - reach) < 1.9) { best = hot; amt = 1.0; }
+			else if (abs(off) < 1.0 && r < reach && r > reach - tail) { float v = (r - reach + tail) / tail; if (kind == 1 && hash(vec2(floor(r / 2.0) + s * 7.0, floor(t * 8.0))) > 0.25 + v * 0.7) continue; if (v * 0.85 > amt) { best = hot; amt = v * 0.85; } }
+		}
+		if (amt > 0.0) col = mix(col, best, amt * row * (0.55 + 0.45 * fade));
+	}
+	return col;
+}
 
 void fragment() {
 	vec2 px = floor(UV * art_size);
@@ -89,6 +146,7 @@ void fragment() {
 			if (hh > 0.55 && depth > 10.0 && tw > 0.2 && (px == sp || (hh > 0.93 && tw > 0.8 && length(px - sp) < 1.1))) col = mix(col, vec3(0.86, 0.86, 1.0), moon * 0.85);
 		}
 	}
+	if (booms > 0 && f.g < 0.02) col = fireworks(px, floor(TIME * 24.0) / 24.0, col);
 	if (n_ice > 0.02 && f.g < 0.02) {
 		// 冰的边缘是碎的：大块起伏加小缺口；边上一道亮，再往外一道暗，像有厚度
 		float reach = -16.0 + n_ice * 44.0 + (vn(px / vec2(46.0, 24.0)) - 0.5) * 30.0 + (vn(px / vec2(11.0, 7.0)) - 0.5) * 11.0;

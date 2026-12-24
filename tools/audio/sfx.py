@@ -88,6 +88,45 @@ def loop_seamless(samples, fade=0.5):
     return body
 
 
+# ------------------------------------------------------------------ 烟花
+
+def boom(seed, dur=2.6, low=62):
+    """隔着湖的一声：先是胸口一闷，再是对岸山上弹回来的一下、两下。"""
+    rng = random.Random(seed); a, b, c = Lowpass(420), Lowpass(170), Lowpass(1500)
+    back = [(0.0, 1.0, .16), (.31 + rng.uniform(-.05, .05), .30, .24), (.74 + rng.uniform(-.08, .08), .17, .34)]
+    out, ph = [], 0.0
+    for i in range(int(dur * SR)):
+        t = i / SR; x = rng.uniform(-1, 1); n = b(a(x))
+        ph += 2 * math.pi * (low * (.55 + .45 * math.exp(-t / .09))) / SR
+        g = sum(p * min(1.0, (t - s) / (.004 if s == 0 else .05)) * math.exp(-(t - s) / d) for s, p, d in back if t > s)
+        out.append((n * 5.0 * g + .9 * math.sin(ph) * math.exp(-t / .20) * min(1, t / .004) + .16 * c(x) * math.exp(-t / .03)) * min(1.0, (dur - t) / .5))
+    return out
+
+
+def crackle(dur=2.0, seed=5):
+    """金柳往下垂的时候那一阵噼里啪啦。"""
+    rng = random.Random(seed); out = [0.0] * int(dur * SR)
+    for _ in range(150):
+        t = min(dur - .05, .15 + rng.expovariate(1 / .55)); s = int(t * SR); lp = Lowpass(rng.uniform(1800, 4200)); v = rng.uniform(.2, 1.0) * math.exp(-t / 1.1)
+        for i in range(int(.022 * SR)):
+            if s + i < len(out): out[s + i] += lp(rng.uniform(-1, 1)) * v * math.exp(-i / SR / .004)
+    return out
+
+
+def rise(seed, dur=.95):
+    rng = random.Random(seed); lp, hp = Lowpass(2400), Lowpass(500); out, ph = [], 0.0
+    for i in range(int(dur * SR)):
+        t = i / SR; x = lp(rng.uniform(-1, 1)); x -= hp(x); ph += 2 * math.pi * (900 + 700 * (t / dur) + 30 * math.sin(t * 60)) / SR
+        out.append((x * .8 + .10 * math.sin(ph)) * min(1, t / .03) * math.exp(-t / .42) * min(1, (dur - t) / .15))
+    return out
+
+
+def fireworks():
+    for k, low in enumerate((62, 54, 72)): write(f"fw_boom_{k}", boom(300 + k, low=low), .8)
+    write("fw_crackle", crackle(), .4)
+    for k in range(2): write(f"fw_rise_{k}", rise(320 + k), .3)
+
+
 # ------------------------------------------------------------------ 短音效
 
 def sfx():

@@ -15,6 +15,7 @@ const WEATHER := preload("res://village/core/weather.gd")
 const NATURE := preload("res://village/core/nature.gd")
 const FOLK := preload("res://village/core/folk.gd")
 const MARKET := preload("res://village/core/market.gd")
+const PARTY := preload("res://village/core/party.gd")
 const TOUCH := preload("res://village/ui/touch.gd")
 const REGIONS := {
 	"moon_lake": "res://village/regions/moon_lake/moon_lake.gd",
@@ -27,6 +28,7 @@ var clock: Node
 var nature: Node
 var folk: Node
 var market: Node                 # 村口小馆子的账
+var party: Node
 var hero: CharacterBody2D
 var journal: Control
 var farm: Node
@@ -76,6 +78,10 @@ func _ready() -> void:
 	farm.name = "Farm"
 	add_child(farm)
 	clock.day_changed.connect(func(_d): farm.new_day())
+	party = PARTY.new()
+	party.name = "Party"
+	add_child(party)
+	party.setup(self)
 	market = MARKET.new()
 	market.name = "Market"
 	add_child(market)
@@ -291,6 +297,10 @@ func _parse_url() -> void:
 		"fisher":                                  # 直接站到湖对岸
 			qa["pos"] = "1184,226"
 			qa["face"] = "1"
+			qa["music"] = true
+		"bench":                                   # 直接坐在长椅上
+			qa["pos"] = "704,552"
+			qa["bench"] = true
 			qa["music"] = true
 		"shop":                                    # 直接站到村口的馆子跟前
 			qa["region"] = "lane"
@@ -561,6 +571,9 @@ func _process(_delta: float) -> void:
 			Input.parse_input_event(t)
 	if qa.has("journal") and _frames == int(qa.get("journal_at", int(qa.get("wait", 90)) - 30)):
 		journal.open()
+	if qa.has("bench") and _frames > 40 and region_id == "moon_lake":
+		qa.erase("bench")
+		region.sit_together()
 	if qa.has("demo") and hero.auto_path.is_empty() and not hero.seated and _frames > 30:
 		region.sit_together()
 	if qa.has("gif") and _frames >= int(qa.get("wait", 30)) and _frames % int(qa.get("every", 3)) == 0:

@@ -297,7 +297,7 @@ func _write_slate() -> void:
 		c.queue_free()
 	var rows := []
 	for d in game.market.menu:
-		rows.append([game.market.DISHES[d][0], "%s文" % NUM[game.market.DISHES[d][1]], Color("9fd0dc") if d in ["redfish", "soup"] else (Color("f0c48a") if d in ["pumpkin", "carrot"] else Color("ece7d8"))])
+		rows.append([game.market.DISHES[d][0], ("%s文" % NUM[game.market.DISHES[d][1]]) if game.market.DISHES[d][1] > 0 else "不收钱", Color("9fd0dc") if d in ["redfish", "soup"] else (Color("f0c48a") if d in ["pumpkin", "carrot"] else Color("ece7d8"))])
 	if game.market.no_fish:
 		rows.append(["鱼", "看天", Color("7f9a94")])
 	for r in rows:
@@ -585,7 +585,7 @@ func _serve(delta: float) -> void:
 				steam[3].emitting = true
 				var debt: int = game.market.owed
 				game.market.order(dish)
-				cook.speak({"redfish": "小心刺。", "soup": "趁热，豆腐烫。", "ginger": "都喝完，别剩。", "bean": "井水里镇过的。"}.get(dish, "趁热。") if game.market.owed == debt else "钱不够？记墙上，不急。")
+				cook.speak({"redfish": "小心刺。", "soup": "趁热，豆腐烫。", "ginger": "都喝完，别剩。", "bean": "井水里镇过的。", "dumpling": "吃着谁包的，都是我包的。"}.get(dish, "趁热。") if game.market.owed == debt else "钱不够？记墙上，不急。")
 				_diary()
 		"eat":
 			if _meal_t > 2.2 and cook.visible and cook.auto_path.is_empty() and cook.position.distance_to(door()) > 12.0:
@@ -618,6 +618,7 @@ const NOTES := {
 	"redfish": "红烧鱼，酱汁拌了半碗饭。\n她把鱼肚子那块夹给我了。",
 	"soup": "豆腐鱼汤，白的，撒了葱。\n先喝汤，鱼留到最后。",
 	"cabbage": "白菜肉丝面，白菜是甜的。\n她碗里的肉丝少了两根，在我这儿。",
+	"dumpling": "饺子，白菜馅的，管够。\n她不肯收钱。",
 	"carrot": "胡萝卜焖饭，锅底那层最香。\n老板娘特意给刮了一块。",
 	"pumpkin": "南瓜粥，喝到后来不用勺子。\n她嘴角沾了一点，没告诉她。",
 	"ginger": "热姜汤，辣得两个人都不说话。\n手倒是暖了。",

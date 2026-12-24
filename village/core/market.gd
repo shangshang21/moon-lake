@@ -18,7 +18,7 @@ const CLOSE := 21.0
 ## 每样菜：黑板上的名字、价钱、说法。前面的先写
 const DISHES := {
 	"redfish": ["红烧鱼", 5], "soup": ["豆腐鱼汤", 4], "cabbage": ["白菜肉丝面", 3], "carrot": ["胡萝卜焖饭", 3],
-	"pumpkin": ["南瓜粥", 2], "ginger": ["热姜汤", 1], "bean": ["绿豆汤", 1], "plain": ["阳春面", 2]}
+	"pumpkin": ["南瓜粥", 2], "ginger": ["热姜汤", 1], "bean": ["绿豆汤", 1], "plain": ["阳春面", 2], "dumpling": ["饺子", 0]}
 
 var game: Node
 var day := -1
@@ -94,9 +94,16 @@ func _write() -> void:
 		menu.append("ginger")
 	elif n.temp > 26.0:
 		menu.append("bean")
+	if feast():
+		menu.push_front("dumpling")
 	menu = menu.slice(0, 4)
 	menu.append("plain")                        # 阳春面什么时候都有
 	no_fish = larder["fish"] < 1
+
+
+## 大年夜和第二天：饺子，谁来都有，不收钱。
+func feast() -> bool:
+	return game.party != null and (game.party.eve() or game.party.fired == game.clock.day)
 
 
 ## 打烊结账：来了几桌、吃掉什么、攒下多少。
@@ -190,6 +197,8 @@ func fish_in(n: int) -> void:
 func choose() -> String:
 	var best := "plain"
 	var old := -999
+	if "dumpling" in menu and int(eaten.get("dumpling", -9)) < day:
+		return "dumpling"
 	for d in menu:
 		var gap: int = day - int(eaten.get(d, -30))
 		if d in ["ginger", "bean"]:
@@ -218,6 +227,12 @@ func say(h: float, asked: int) -> String:
 	var lines: Array = []
 	if not open(h):
 		return ""
+	if game.party and game.party.eve() and h > 12.0:
+		lines.append("今晚早些关门，去湖边站站。")
+		lines.append("饺子不收钱，坐。")
+	elif game.party and game.party.morning():
+		lines.append("他那一箱子，攒了一年。别跟他说我说的。")
+		lines.append("昨晚剩的饺子，煎一煎更香。")
 	if owed > 0:
 		lines.append("墙上那几笔不急，记着就行。")
 	if f.troubled == "poor":

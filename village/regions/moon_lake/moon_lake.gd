@@ -238,6 +238,8 @@ func set_time(hour: float, night: float) -> void:
 		# 水里的月亮跟着看的人走，和真的一样：人往左，它也往左；只是不离开湖心
 		var c: Vector2 = camera.position
 		water_mat.set_shader_parameter("moon_at", Vector2(clampf(c.x + 18.0, 600.0, 900.0), clampf(c.y - game.view.y * 0.30, 70.0, 330.0)).round())
+	if game.party.afloat():                                               # 大年夜没有月亮，天留给烟花
+		water_mat.set_shader_parameter("moon_at", Vector2(-900, -900))
 	set_lamps(night)
 	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.drops < 0.1
 	fireflies.emitting = night > 0.6 and warm
@@ -270,8 +272,8 @@ func camera_target() -> Vector2:
 		return game.hero.position.lerp(fishing.bob_at, 0.45) + Vector2(0, -10)
 	if game.hero.seated:
 		var v: Array = layout["seated_view"]
-		return Vector2(minf(v[0], layout["bench"][0] + game.view.x * 0.13), v[1])
-	return game.hero.position + Vector2(0, -28)
+		return Vector2(minf(v[0], layout["bench"][0] + game.view.x * 0.13), v[1] - (95.0 if game.party.afloat() else 0.0))
+	return game.hero.position + Vector2(0, -78 if game.party.loud() else -28)      # 湖上热闹的时候，抬头多看一点湖
 
 
 func camera_speed() -> float:
@@ -356,7 +358,7 @@ func _process(delta: float) -> void:
 	else:
 		var b: Array = layout["bench"]
 		if far_shore.near():
-			show_prompt(far_shore.prompt_at(), not far_shore.man.bubble.visible)
+			show_prompt(far_shore.prompt_at(), not far_shore.man.bubble.visible and not far_shore.cook.bubble.visible)
 		else:
 			show_prompt(Vector2(b[0], b[1] - 60), near_bench())
 
@@ -396,6 +398,8 @@ func own_seat() -> Dictionary:
 
 func idle_spots(night: bool) -> Array:
 	var S := func(x, y, face, pose, emote, dur): return {"pos": Vector2(x, y), "face": face, "pose": pose, "emote": emote, "dur": dur}
+	if game.party.loud():
+		return [S.call(640, 500, 1, "look", "sparkle", 8.0), S.call(836, 500, 1, "look", "heart", 8.0), S.call(600, 498, 1, "look", "sparkle", 8.0)]
 	var out := [
 		S.call(640, 500, 1, "look", "sparkle" if night else "", 3.2),      # 在岸边看水
 		S.call(836, 500, 1, "look", "", 3.0),

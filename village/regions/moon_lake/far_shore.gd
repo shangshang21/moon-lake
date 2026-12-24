@@ -7,6 +7,8 @@ const CHIMNEY := preload("res://village/regions/chimney.gd")
 const HEARTH := preload("res://village/core/hearth.gd")
 const REFLECT := preload("res://village/shaders/reflection.gdshader")
 
+const COOK := preload("res://village/actors/cook.gd")
+const PARTY_COOK := Vector2(826, 506)
 const HUT := Vector2(1186, 158)
 const BRIDGE := Vector2(1177, 304)              # 桥的下沿中点
 const JETTY := Vector2(1040, 206)
@@ -36,6 +38,10 @@ var net_bare: Sprite2D
 var fish: Array[Sprite2D] = []
 var glint: Node2D
 var jar: Sprite2D                          # 别人搁在他门口的坛子
+var cook: CharacterBody2D                 # 大年夜，老板娘带着猫来湖边看
+var cat: Sprite2D
+var fuse: Node2D
+var _scraps: Array = []
 var now := ""
 var door := Vector2(1154, 168)
 var _t := 0.0
@@ -101,6 +107,81 @@ func build(r: Node2D) -> void:
 	man.name = "Fisher"
 	r.add_child(man)
 	man.visible = false
+	_build_party()
+
+
+func _build_party() -> void:
+	cook = COOK.new()
+	cook.name = "Cook"
+	region.add_child(cook)
+	cook.position = PARTY_COOK
+	cook.z_index = int(PARTY_COOK.y)
+	cook.visible = false
+	cook.collision_layer = 0
+	cat = Sprite2D.new()
+	cat.texture = load("res://village/art/actors/cat.png")
+	cat.region_enabled = true
+	cat.region_rect = Rect2(15 % int(cat.texture.get_width() / 48.0) * 48, int(15 / (cat.texture.get_width() / 48.0)) * 36, 48, 36)
+	cat.centered = false
+	cat.offset = Vector2(-24, -33)
+	cat.position = PARTY_COOK + Vector2(27, -2)
+	cat.z_index = int(cat.position.y)
+	cat.material = load("res://village/shaders/rim.tres")
+	cat.visible = false
+	add_child(cat)
+	fuse = Node2D.new()
+	fuse.material = region.unshaded()
+	fuse.z_index = 1300
+	fuse.draw.connect(_draw_fuse)
+	add_child(fuse)
+
+
+func _party(h: float) -> void:
+	var here: bool = game.party.eve() and (h >= 21.4 or h < 1.25)
+	if here != cook.visible:
+		cook.visible = here
+		cook.position = PARTY_COOK
+		cook.collision_layer = 4 if here else 0
+		cat.visible = here
+	if here and not cook.bubble.visible:
+		cook.facing = cook.Facing.UP
+	fuse.visible = game.party.afloat() or game.party.morning()
+	if fuse.visible:
+		fuse.z_index = -930 if game.party.morning() else 1300
+		fuse.queue_redraw()
+
+
+## 船头的箱子，火星子往上蹿；第二天，小码头边上一地红纸屑。
+func _draw_fuse() -> void:
+	if game.party.morning():
+		if _scraps.is_empty():
+			var r := RandomNumberGenerator.new()
+			r.seed = 11
+			while _scraps.size() < 96:
+				var c: Array = [[1052, 184, 44, 15], [1104, 204, 40, 22], [872, 500, 50, 14]][r.randi() % 3]
+				var p := Vector2(r.randfn(c[0], c[2] * 0.6), r.randfn(c[1], c[3] * 0.6)).round()
+				if not region.water_at(p) or JETTY_WALK.has_point(p):
+					_scraps.append([p, r.randi_range(1, 3), [Color("b8322e"), Color("d8483c"), Color("8e2430"), Color("e0a050")][r.randi() % 13 % 4]])
+		for q in _scraps:
+			fuse.draw_rect(Rect2(q[0], Vector2(q[1], 1 if q[1] < 3 else 2)), (q[2] as Color).lerp(Color("3a2a58"), region.lamp_level * 0.55))
+		return
+	var at: Vector2 = boat.position + Vector2(-26 if boat.flip_h else 26, -16)
+	fuse.draw_rect(Rect2(at + Vector2(-8, 0), Vector2(16, 9)), Color("2a1420"))
+	fuse.draw_rect(Rect2(at + Vector2(-7, 1), Vector2(14, 7)), Color("8e2a34"))
+	fuse.draw_rect(Rect2(at + Vector2(-7, 1), Vector2(14, 2)), Color("c0463c"))
+	for i in 4:
+		fuse.draw_rect(Rect2(at + Vector2(-6 + i * 4, -4), Vector2(2, 5)), Color("d8644a") if i % 2 else Color("d9a050"))
+	for s in game.party.shells:
+		var u: float = (s["t"] + game.party.RISE) / 0.75
+		if u > 1.0:
+			continue
+		var top: Vector2 = at + Vector2((s["at"].x - at.x) * 0.10 * u, -4.0 - 260.0 * u * u)
+		for k in 14:                                    # 往上蹿的那道光
+			fuse.draw_rect(Rect2((top + Vector2(0, k * 2)).round(), Vector2(2 if k < 2 else 1, 2)), Color(1.0, 0.93 - k * 0.03, 0.70 - k * 0.035, 1.0 - k / 15.0))
+		if u < 0.45:
+			for k in 9:
+				var a := float(hash("s%d%d" % [k, int(u * 14.0)]) % 628) / 100.0
+				fuse.draw_rect(Rect2((at + Vector2(0, -4) + Vector2.from_angle(a) * Vector2(9, 6) * (0.4 + u)).round(), Vector2.ONE), Color("ffe2a0"))
 
 
 ## 只是看得见、挡不住人的东西
@@ -173,6 +254,7 @@ func _process(delta: float) -> void:
 	_light(h)
 	_row(h)
 	_hang(h)
+	_party(h)
 	_live(delta, h)
 
 
@@ -199,6 +281,8 @@ func _row(h: float) -> void:
 		_oar = beat
 	elif b["do"] == "fish":
 		frame = 5 if fmod(_t, 17.0) > 13.0 else 4
+	elif b["do"] == "fire":
+		frame = 2
 	boat.region_rect = Rect2(frame * CELL.x, 0, CELL.x, CELL.y)
 	boat.flip_h = int(b["way"]) < 0
 	boat.position = at + Vector2(0, bob)
@@ -292,14 +376,14 @@ func _live(delta: float, h: float) -> void:
 		var was := now
 		now = want
 		man.mending = false
-		if want in ["row", "fish"]:
+		if want in ["row", "fish", "fire"]:
 			man.visible = false
 			man.auto_path.clear()
 		else:
 			if not man.visible:
 				if want in ["inside", "sleep"] and was != "shop":
 					return
-				man.position = BOARD if was in ["row", "fish"] else (EAST if was == "shop" else door)
+				man.position = BOARD if was in ["row", "fish", "fire"] else (EAST if was == "shop" else door)
 				man.visible = true
 			_go()
 		return
@@ -345,16 +429,30 @@ func near() -> bool:
 	if man == null:
 		return false
 	var hp: Vector2 = game.hero.position
+	if _by_cook():
+		return true
 	if man.visible and hp.distance_to(man.position) < 40.0:
 		return true
 	return not man.visible and now == "inside" and hp.distance_to(door) < 26.0
 
 
+func _by_cook() -> bool:
+	return cook != null and cook.visible and game.hero.position.distance_to(cook.position) < 38.0
+
+
 func prompt_at() -> Vector2:
+	if _by_cook():
+		return cook.position + Vector2(0, -78)
 	return man.position + Vector2(0, -66 if man.mending else -78) if man.visible else door + Vector2(0, -62)
 
 
 func talk() -> void:
+	if _by_cook():
+		var done: bool = game.party.fired == game.clock.day and game.party.finale < 0.0
+		cook.turn(game.hero.position)
+		cook.speak("完了。回去吃饺子，锅里温着。" if done else ("看湖里，别看我。" if game.party.loud() else "没到点呢。他在等。"))
+		game.sfx("select", -14.0, 0.1)
+		return
 	var line: String = game.folk.say(game.clock.hour)
 	if man.visible:
 		man.turn(game.hero.position)

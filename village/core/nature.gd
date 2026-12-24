@@ -59,7 +59,7 @@ func setup(g: Node) -> void:
 	game = g
 	hour = g.clock.hour
 	_rng.randomize()
-	var d := Time.get_date_dict_from_system()
+	var d := Time.get_datetime_dict_from_unix_time(int(Time.get_unix_time_from_system()) + int(Time.get_time_zone_from_system()["bias"]) * 60 - 7200)      # 夜里两点以前，还算前一天
 	month = d["month"]
 	day = d["day"]
 	if g.qa.has("date"):                                  # 例：--date=4-20
