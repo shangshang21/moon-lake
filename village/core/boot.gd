@@ -13,6 +13,7 @@ const SKY := preload("res://village/core/sky.gd")
 const SAVE := preload("res://village/core/save.gd")
 const WEATHER := preload("res://village/core/weather.gd")
 const NATURE := preload("res://village/core/nature.gd")
+const FOLK := preload("res://village/core/folk.gd")
 const TOUCH := preload("res://village/ui/touch.gd")
 const REGIONS := {
 	"moon_lake": "res://village/regions/moon_lake/moon_lake.gd",
@@ -22,6 +23,7 @@ const REGIONS := {
 
 var clock: Node
 var nature: Node
+var folk: Node
 var hero: CharacterBody2D
 var journal: Control
 var farm: Node
@@ -63,6 +65,10 @@ func _ready() -> void:
 	nature.name = "Nature"
 	add_child(nature)
 	nature.setup(self)
+	folk = FOLK.new()
+	folk.name = "Folk"
+	add_child(folk)
+	folk.setup(self)
 	farm = FARM.new()
 	farm.name = "Farm"
 	add_child(farm)
@@ -273,6 +279,10 @@ func _parse_url() -> void:
 		if key == "region" and not REGIONS.has(v):
 			continue
 		qa[key] = v
+		qa["music"] = true
+	if String(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('at')||''", true))) == "fisher":      # 直接站到湖对岸
+		qa["pos"] = "1184,226"
+		qa["face"] = "1"
 		qa["music"] = true
 	if String(qa.get("sky", "")) in ["rain", "storm"] and not qa.has("date"):
 		qa["date"] = "4-20"

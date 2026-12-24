@@ -36,6 +36,8 @@ def make(name,paths,seed,garden=None):
         melt-=bump(xx,yy,x,y-150,190,70)*.25;x0,y0,x1,y1=garden;q=(xx>x0-4)&(xx<x1+4)&(yy>y0-2)&(yy<y1+2);melt[q]+=.14;catch[q]-=.08;fur=((yy-408+12)%30>=20);low[q&fur]-=.24;low[q&~fur]+=.35;wx,wy=lay['well'];low+=bump(xx,yy,wx,wy,44,18)*.3
     else:
         dw=nd.distance_transform_edt(op);catch-=np.clip(1-dw/7,0,1)*.28;melt+=np.clip(1-dw/16,0,1)*.10;low+=np.clip(1-dw/22,0,1)*.5
+    if name=='moon_lake':                                                                               # 渔夫的屋檐底下接不到雪，门前化得快
+        x,y=lake.HUT;q=(np.abs(xx-x)<84);catch-=np.clip(1-np.abs(yy-y-3)/8,0,1)*q*.5;melt+=bump(xx,yy,x,y+8,110,34)*.28
     if name=='moon_lake':                                                                               # 湖边：最低的一成多真的低下去，下雨才积得住
         v=np.sort(low[op]);low=np.interp(np.searchsorted(v,low)/len(v),[0,.13,.30,1],[.05,.30,.50,1.])
     low=np.where(op,low,1.)                                                                             # 湖面不算地，不积水
@@ -72,4 +74,4 @@ def dull(a,top=0):
     """绿叶、苔藓、花都收成冬天的暗橄榄色"""
     c=a[...,:3];r,g,b=c[...,0],c[...,1],c[...,2];l=c@np.array([.3,.59,.11]);y=np.arange(a.shape[0])[:,None]>=a.shape[0]*top;q=(a[...,3]>127)&y&((g>r*1.04)&(g>b*1.02)|(r>150)&(b>g*1.05)&(l>70)|(b>r*1.04)&(b>g*1.15)&(l>74)&(r>g*1.1)|(l>205)&(np.ptp(c,2)<70)&(top>0)|(l>205)&(np.ptp(c,2)<60)&nd.binary_dilation((g>r*1.04)&(g>b*1.02),np.ones((5,5))))
     t=np.clip(l/200,0,1)[...,None];v=(1-t)*np.array([34,40,46])+t*np.array([176,166,112]);c[q]=v[q]
-if __name__=='__main__': make('moon_lake',[lake.L.PATH],61);make('yard',home.PATHS,71,home.GARDEN);bares()
+if __name__=='__main__': make('moon_lake',[lake.L.PATH]+lake.TRAILS,61);make('yard',home.PATHS,71,home.GARDEN);bares()

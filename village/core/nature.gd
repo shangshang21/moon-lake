@@ -8,7 +8,7 @@ extends Node
 ##   thaw 雪人和雪灯堆好以后一共挨了多少化雪；thaw >= GONE 就是没有雪人
 ##   wet 地面湿度、pool 积水、ice 湖冰、frozen 冻住没有，都是 0..1
 ## 每帧推进一点；离开一阵子再回来，catch_up() 按一小时一步补算。
-## 测试：--sky=snow/heavy_snow/rain/storm/cloudy/clear/fog  --fallen=14 --melted=6 --wet=1 --pool=0.6 --temp=3
+## 测试：--sky=snow/heavy_snow/rain/storm/cloudy/clear/fog/windy  --fallen=14 --melted=6 --wet=1 --pool=0.6 --temp=3
 ##       --rush=30 让游戏里的时间快 30 倍
 
 const SKY := preload("res://village/core/sky.gd")
@@ -17,6 +17,7 @@ const SKY := preload("res://village/core/sky.gd")
 const KINDS := {
 	"clear": [0.05, 0.0, 0.0, 1.5, 0.25], "cloudy": [0.75, 0.0, 0.0, 0.0, 0.40], "fog": [0.55, 0.0, 0.0, 0.0, 0.05],
 	"snow": [0.92, 1.3, 0.0, -2.5, 0.30], "heavy_snow": [1.0, 3.0, 0.0, -3.5, 0.65],
+	"windy": [0.35, 0.0, 0.0, -1.0, 0.78],
 	"rain": [0.90, 0.0, 0.55, -1.5, 0.35], "storm": [1.0, 0.0, 1.0, -3.0, 0.90],
 }
 # 每个月白天的平均气温（没有特指哪个地方：温带，四季分明）
@@ -125,13 +126,13 @@ func _temp_goal() -> float:
 func _next() -> void:
 	var w: Dictionary
 	if month in [12, 1, 2]:
-		w = {"clear": 34, "cloudy": 28, "snow": 22, "heavy_snow": 8, "fog": 8}
+		w = {"clear": 34, "cloudy": 28, "snow": 22, "heavy_snow": 8, "fog": 8, "windy": 10}
 	elif month in [3, 4, 5]:
-		w = {"clear": 38, "cloudy": 26, "rain": 26, "fog": 10}
+		w = {"clear": 38, "cloudy": 26, "rain": 24, "fog": 10, "windy": 14}
 	elif month in [6, 7, 8]:
-		w = {"clear": 46, "cloudy": 18, "rain": 18, "storm": 18}
+		w = {"clear": 46, "cloudy": 18, "rain": 18, "storm": 18, "windy": 5}
 	else:
-		w = {"clear": 48, "cloudy": 26, "rain": 16, "fog": 10}
+		w = {"clear": 48, "cloudy": 26, "rain": 16, "fog": 10, "windy": 12}
 	if game.snowy and winter() and w.has("snow"):                 # 日历上该下雪的日子，多下几场
 		w["snow"] *= 2
 		w["clear"] = int(w["clear"] * 0.7)
@@ -148,7 +149,7 @@ func _next() -> void:
 		if r <= 0:
 			sky = k
 			break
-	hours_left = {"clear": 9.0, "cloudy": 4.0, "fog": 3.0, "snow": 7.0, "heavy_snow": 4.0, "rain": 6.0, "storm": 2.5}[sky] * _rng.randf_range(0.7, 1.4)
+	hours_left = {"clear": 9.0, "cloudy": 4.0, "fog": 3.0, "windy": 9.0, "snow": 7.0, "heavy_snow": 4.0, "rain": 6.0, "storm": 2.5}[sky] * _rng.randf_range(0.7, 1.4)
 
 
 func _process(delta: float) -> void:

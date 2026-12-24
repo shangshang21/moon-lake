@@ -119,7 +119,7 @@ def ground(src,out,seed,paths,stones=True,garden=None):
         bank=big(dirt&(yy<330),60);out_[bank&~near]=c[bank&~near]*np.array([.86,.88,1.0]);lip=bank&~np.vstack([bank[:1]*False,bank[:-1]]);out_[lip]=SNOW[1]
     o=np.dstack([out_.clip(0,255),a[...,3]]).astype(np.uint8);Image.fromarray(o).save(out);print(out.name,'地面好了')
 def grounds():
-    ground(A/'moon_lake/ground.png',ML/'ground.png',41,[lake.L.PATH]);import home;ground(A/'yard/ground.png',YD/'ground.png',43,home.PATHS,garden=home.GARDEN)
+    ground(A/'moon_lake/ground.png',ML/'ground.png',41,[lake.L.PATH]+lake.TRAILS);import home;ground(A/'yard/ground.png',YD/'ground.png',43,home.PATHS,garden=home.GARDEN)
 def house():
     like=A/'yard/cottage.png';im=fit('w_house',0,0,None,like=like,colors=96);o=paste_like(im,like);o.save(YD/'cottage.png');print()
     # 窗光：和夏天同一套规则，按雪屋自己的窗格来

@@ -6,7 +6,10 @@ extends RefCounted
 # 每户：[开始生火, 收火, 多旺]
 const MEALS := {
 	"home": [[6.2, 7.5, 0.85], [11.2, 12.3, 0.75], [17.0, 18.9, 1.0]],
+	"hut": [[4.1, 4.8, 0.55], [11.5, 12.6, 0.7], [16.9, 18.3, 0.8]],
 }
+# 每户几点起、几点熄火
+const AWAKE := {"home": [5.6, 6.4, 22.4, 23.4], "hut": [3.9, 4.2, 22.8, 23.1]}
 
 
 static func _shift(house: String, day: int, i: int) -> float:
@@ -27,5 +30,5 @@ static func cooking(house: String, hour: float, day: int) -> float:
 ## 火有多旺，0..1。
 static func level(house: String, hour: float, day: int, temp: float) -> float:
 	var cold := 1.0 - smoothstep(2.0, 16.0, temp)
-	var awake := smoothstep(5.6, 6.4, hour) * (1.0 - smoothstep(22.4, 23.4, hour))
+	var awake := smoothstep(AWAKE[house][0], AWAKE[house][1], hour) * (1.0 - smoothstep(AWAKE[house][2], AWAKE[house][3], hour))
 	return maxf(cooking(house, hour, day), lerpf(0.10, lerpf(0.16, 0.46, cold), awake))

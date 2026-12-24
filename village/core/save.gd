@@ -36,6 +36,7 @@ static func write(game: Node) -> void:
 		"stamps": stamps,
 		"diary": game.journal.diary,
 		"nature": game.nature.save(),
+		"folk": game.folk.save(),
 	}
 	var f := FileAccess.open(PATH + ".tmp", FileAccess.WRITE)
 	if f == null:
@@ -69,6 +70,7 @@ static func read(game: Node) -> Dictionary:
 		game.journal.STAMPS.append([s[0], s[1], s[2], Rect2(r[0], r[1], r[2], r[3])])
 	game.journal.diary = String(data["diary"])
 	game.nature.restore(data.get("nature", {}))
+	game.folk.restore(data.get("folk", {}))
 	return {"region": String(data["region"]), "pos": Vector2(data["pos"][0], data["pos"][1]), "facing": int(data["facing"])}
 
 

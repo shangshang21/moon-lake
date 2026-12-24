@@ -8,12 +8,14 @@ const MIST_SHADER := preload("res://village/shaders/mist.gdshader")
 const REFLECT_SHADER := preload("res://village/shaders/reflection.gdshader")
 const ART := "res://village/art/moon_lake/"
 const FISHING := preload("res://village/regions/moon_lake/fishing.gd")
+const FAR_SHORE := preload("res://village/regions/moon_lake/far_shore.gd")
 
 var field_tex: Texture2D
 var field_img: Image
 var water_mat: ShaderMaterial
 var mist_mat: ShaderMaterial
 var fishing: Node2D
+var far_shore: Node2D
 
 
 func _ready() -> void:
@@ -23,6 +25,10 @@ func _ready() -> void:
 	field_img = field_tex.get_image()
 	_build_ground()
 	_build_props()
+	far_shore = FAR_SHORE.new()
+	far_shore.name = "FarShore"
+	add_child(far_shore)
+	far_shore.build(self)
 	_build_fireflies()
 	_build_foam()
 	_build_resting_fireflies()
@@ -141,13 +147,17 @@ func _build_winter() -> void:
 
 
 func on_snow(p: Vector2) -> bool:
+	return snow_depth(p) > 0.35 and not on_planks(p)
+
+
+## 踩着木板：栈桥、对岸的小码头、过溪的小桥。
+func on_planks(p: Vector2) -> bool:
 	var w: Array = layout["pier_walk"]
-	return snow_depth(p) > 0.35 and not Rect2(w[0] - 4, w[1], w[2] + 8, w[3]).has_point(p)
+	return Rect2(w[0] - 4, w[1], w[2] + 8, w[3]).has_point(p) or far_shore.wooden(p)
 
 
 func on_mud(p: Vector2) -> bool:
-	var w: Array = layout["pier_walk"]
-	return super(p) and not Rect2(w[0] - 4, w[1], w[2] + 8, w[3]).has_point(p)
+	return super(p) and not on_planks(p)
 
 
 ## 溪水在落差处翻白、在入湖口散开：两团像素水花粒子，按 12 帧/秒取整移动。
@@ -240,11 +250,16 @@ func _build_collision() -> void:
 	var bitmap := BitMap.new()
 	bitmap.create_from_image_alpha(field_img, 0.5)
 	var w: Array = layout["pier_walk"]
-	var cut := rect_pts(Rect2(w[0], w[1], w[2], w[3]))
-	for outline in bitmap.opaque_to_polygons(Rect2i(Vector2i.ZERO, SIZE), 0.5):
-		for part in Geometry2D.clip_polygons(outline, cut):
-			if not Geometry2D.is_polygon_clockwise(part):
-				body(part)
+	var parts: Array = Array(bitmap.opaque_to_polygons(Rect2i(Vector2i.ZERO, SIZE), 0.5))
+	for walk in [Rect2(w[0], w[1], w[2], w[3]), far_shore.JETTY_WALK, far_shore.BRIDGE_WALK]:      # 能走的木板从水里挖掉
+		var rest := []
+		for outline in parts:
+			for part in Geometry2D.clip_polygons(outline, rect_pts(walk)):
+				if not Geometry2D.is_polygon_clockwise(part):
+					rest.append(part)
+		parts = rest
+	for part in parts:
+		body(part)
 	for x in [466, 522]:                 # 栈桥上岸那头的两根木桩
 		body(rect_pts(Rect2(x, 498, 12, 20)))
 	world_edges()
@@ -340,7 +355,10 @@ func _process(delta: float) -> void:
 		prompt.visible = false
 	else:
 		var b: Array = layout["bench"]
-		show_prompt(Vector2(b[0], b[1] - 60), near_bench())
+		if far_shore.near():
+			show_prompt(far_shore.prompt_at(), not far_shore.man.bubble.visible)
+		else:
+			show_prompt(Vector2(b[0], b[1] - 60), near_bench())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -352,6 +370,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif game.hero.seated:
 			stand_up()
+			get_viewport().set_input_as_handled()
+		elif far_shore.near():
+			far_shore.talk()
 			get_viewport().set_input_as_handled()
 		elif near_bench():
 			sit_together()
@@ -384,7 +405,9 @@ func idle_spots(night: bool) -> Array:
 		S.call(744, 626, 1, "reach", "sparkle", 2.8) if night and fireflies.emitting else null,     # 夜里伸手碰萤火虫
 		S.call(812, 612, 1, "reach", "sparkle", 2.8) if night and fireflies.emitting else null,
 		S.call(566, 522, 3, "look", "heart" if night else "", 2.6),          # 看灯笼
-
+		S.call(1190, 178, 1, "look", "", 2.6),                               # 对岸：数数钉子上挂了几条鱼
+		S.call(1090, 194, 3, "look", "sparkle" if night else "", 3.4),       # 小码头边上看水
+		S.call(1190, 316, 3, "look", "", 2.8),                               # 桥头看溪水
 	]
 	if winter and game.nature.thaw < 17.0:
 		out.append(S.call(698, 636, 2, "reach", "heart", 3.0))              # 给雪人正一正围巾

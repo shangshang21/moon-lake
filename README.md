@@ -12,10 +12,10 @@ https://shangshang21.github.io/moon-lake/play/
 
 | | |
 |---|---|
-| 是什么 | 一座湖边小村：两个人，一只狗，一座小屋，一片菜地，一条栈桥 |
+| 是什么 | 一座湖边小村：两个人，一只狗，湖对岸一个渔夫，一座小屋，一片菜地，一条栈桥 |
 | 能做什么 | 种菜，钓鱼，翻手账，睡到天亮；或者什么也不做，去长椅上坐着 |
 | 画面 | 真像素，一格就是一格。人、树、家具由图像模型起稿，脚本还原到格子上，再拼成地图 |
-| 天气 | 晴、多云、雾、雨、暴雨、小雪、大雪，自己换；下过的留得下，晒过的会化 |
+| 天气 | 晴、多云、雾、刮风、雨、暴雨、小雪、大雪，自己换；下过的留得下，晒过的会化 |
 | 冬天 | 平安夜到新年头三天一定下雪，冬天别的日子碰运气 |
 | 光 | 夜色、灯笼、炉火、月光、薄雾、水面，都是实时算的 |
 | 声音 | 两首小曲和所有音效都由代码合成 |
@@ -29,6 +29,29 @@ https://shangshang21.github.io/moon-lake/play/
 | ![在栈桥尽头钓鱼](docs/fishing.webp) | ![下午的菜园](docs/garden.png) |
 | ![亮着灯的小屋](docs/house-night.png) | ![白天的湖](docs/day.png) |
 | ![布面手账](docs/journal.png) | |
+
+## 湖对岸住着一个人
+
+![天没亮，渔夫的船停在月亮旁边，两个人坐在长椅上](docs/fisher-dawn.webp)
+
+从长椅往右走，过一座小木桥，就到他门口。没有任何提示说他在那儿。
+
+| | |
+|---|---|
+| ![刮风天坐在门口补网](docs/fisher-net.png) | ![傍晚站在小码头上看水](docs/fisher-evening.png) |
+| ![雪夜，窗里亮着灯](docs/fisher-snow.png) | |
+
+- 凌晨四点看天，决定出不出船。刮大风、下暴雨、湖上结了冰，他就不去
+- 去了两个地方下网，湖里鱼少就待得久，变天了提前往回划
+- 回来把鱼挂在门口的钉子上，中午吃一条，晚上吃一条
+- 晚上十一点准时灭灯。哪天没灭，是有原因的
+- 湖里的鱼是大家共用的。钓得多了，他打得就少，门口挂的也少，很多天才养得回来
+
+他做的每件事都有来由，没有一件是掷骰子定的，规矩都写在 [`village/core/folk.gd`](village/core/folk.gd) 里。自己发现比较有意思。
+
+直接去他家门口，刮风的早上：
+
+https://shangshang21.github.io/moon-lake/play/?at=fisher&sky=windy&date=4-22&hour=9.8
 
 ## 它自己在过日子
 
@@ -53,7 +76,7 @@ https://shangshang21.github.io/moon-lake/play/
 - 雪人会化：先歪头，再塌成一坨，最后地上剩一条围巾
 - 关掉页面，它照样过。你离开几个小时，它就下几个小时的雪，最多补四天
 
-想直接看某种天气，网址后面加 `?sky=storm`（还有 rain、snow、heavy_snow、fog、cloudy、clear）。这样打开不会动你的存档：
+想直接看某种天气，网址后面加 `?sky=storm`（还有 rain、snow、heavy_snow、fog、windy、cloudy、clear）。这样打开不会动你的存档：
 
 https://shangshang21.github.io/moon-lake/play/?sky=storm
 
@@ -127,4 +150,4 @@ python tools/audio/bgm.py
 | [tools/audio](tools/audio) | 合成音乐和音效的脚本 |
 | [play](play) | 导出好的网页版 |
 
-尚尚定方向和验收，Claude 写代码、做光影、拼地图、配乐，GPT 画人物和摆设的原稿。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。
+尚尚定方向和验收，Claude 写代码、做光影、拼地图、配乐，GPT 画人物和摆设的原稿，湖对岸的渔夫、屋子和船是 Gemini 起的稿。字体是[缝合像素](https://github.com/TakWolf/fusion-pixel-font)，OFL 授权。

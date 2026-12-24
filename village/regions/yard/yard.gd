@@ -8,6 +8,7 @@ const CHIMNEY := preload("res://village/regions/chimney.gd")
 const HEARTH := preload("res://village/core/hearth.gd")
 
 var smoke: ColorRect
+var gift: Sprite2D                       # 有人挂在门边的一条鱼，见 core/folk.gd
 
 
 func _ready() -> void:
@@ -40,6 +41,28 @@ func _build_cottage() -> void:
 	_tend_fire()
 	smoke.warm_up()
 	add_child(smoke)
+	gift = Sprite2D.new()
+	gift.centered = false
+	gift.position = top_left + Vector2(110, 178)          # 挂在门灯底下的铁钩上
+	gift.z_index = house.z_index + 2
+	add_child(gift)
+	_show_gift()
+
+
+func _show_gift() -> void:
+	gift.visible = game.folk.gift > 0
+	if gift.visible:
+		gift.texture = load("res://village/art/moon_lake/fish_%d.png" % game.folk.gift)
+		gift.offset = Vector2(-floorf(gift.texture.get_width() / 2.0), 0)
+
+
+## 把门边那条鱼取下来。谁挂的，没写。
+func _take_gift() -> void:
+	game.folk.take_gift()
+	game.hero.use_pose()
+	game.sfx("harvest_pop", -3.0)
+	game.journal.write_diary("早上开门，门边挂着一条鱼，\n草绳打的是渔网上那种结。\n没留名字。\n晚上炖了汤。")
+	_show_gift()
 
 
 func _tend_fire() -> void:
@@ -332,6 +355,8 @@ func set_time(_hour: float, night: float) -> void:
 	set_lamps(night)
 	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.drops < 0.1
 	_tend_fire()
+	if gift.visible != (game.folk.gift > 0):
+		_show_gift()
 	fireflies.emitting = night > 0.6 and warm
 	fireflies.visible = night > 0.3 and warm
 
@@ -356,6 +381,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		var door := Vector2(layout["door"][0], layout["door"][1])
+		if gift.visible and game.hero.position.distance_to(door + Vector2(0, 30)) < 40.0:
+			_take_gift()
+			get_viewport().set_input_as_handled()
+			return
 		if game.hero.position.distance_to(door + Vector2(0, 30)) < 32.0 and not _leaving:
 			_leaving = true
 			game.travel("cottage", "yard")

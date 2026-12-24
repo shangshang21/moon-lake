@@ -136,7 +136,7 @@ func _process(delta: float) -> void:
 				_splash()
 				state = State.WAITING
 				_t = 0.0
-				_wait = randf_range(2.0, 4.5)
+				_wait = randf_range(2.0, 4.5) * lerpf(2.4, 0.85, game.folk.stock)      # 湖里鱼少了，等得就久
 		State.WAITING:
 			bobber.position = bob_at + Vector2(0, roundf(sin(_t * 2.4) * 0.6))
 			_set_line(_rod_tip(), bobber.position + Vector2(0, -4), 7.0)
@@ -237,6 +237,7 @@ func _catch() -> void:
 	var first := not caught.has(fish)
 	var record := first or size_cm > int(caught.get(fish, 0))
 	caught[fish] = maxi(size_cm, int(caught.get(fish, 0)))
+	game.folk.you_caught()
 	if game.journal.has_method("record_fish"):
 		game.journal.record_fish(fish, NAMES[fish], NOTES[fish])
 	var lines := {
