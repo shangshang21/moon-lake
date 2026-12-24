@@ -3,6 +3,7 @@ render_mode unshaded;
 // 水洼里的倒影：和 ground.gdshader 用同一个判断“这一格有没有水”。雨点打下来，倒影就碎。
 global uniform float n_fallen;
 global uniform float n_melted;
+global uniform float n_fresh;
 global uniform float n_pool;
 global uniform float n_rain;
 global uniform float n_frozen;
@@ -18,7 +19,7 @@ float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.
 void fragment() {
 	vec2 px = floor(world_pos), at = (px + 0.5) / art_size;
 	vec3 n = texture(nature, at).rgb;
-	float deepw = n_pool * 0.46 - n.b, snow = n_fallen * (0.10 + 1.15 * n.r) - n_melted * (0.55 + 1.6 * n.g);
+	float deepw = n_pool * 0.46 - n.b, c0 = 0.10 + 1.15 * n.r, snow = max(n_fallen * c0 - n_melted * (0.55 + 1.6 * n.g), 0.0) + n_fresh * c0;
 	if (deepw < 0.008 || snow > 0.35 || texture(ground, at).a < 0.5) discard;
 	if (n_pool * 0.46 - texture(nature, at - vec2(0.0, 1.0 / art_size.y)).b <= 0.0) discard;      // 靠上的岸影盖在倒影上面
 	float t = floor(TIME * 10.0) / 10.0;

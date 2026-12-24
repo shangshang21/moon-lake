@@ -360,7 +360,7 @@ func farm_demo() -> void:
 
 func set_time(_hour: float, night: float) -> void:
 	set_lamps(night)
-	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.raining < 0.1
+	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.drops < 0.1
 	fireflies.emitting = night > 0.6 and warm
 	fireflies.visible = night > 0.3 and warm
 
@@ -393,8 +393,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func ambience(night: float) -> Dictionary:
 	if winter:
-		return {"amb_snow": 0.9}
-	return {"amb_night": night * 0.7, "amb_yard_day": 1.0 - night}
+		return weather_sound({"amb_snow": 0.9})
+	return weather_sound({"amb_night": night * 0.7, "amb_yard_day": 1.0 - night})
 
 
 ## 她自己找事做的地方：站哪儿、朝哪边、什么动作、头上冒什么泡泡、待多久（秒）。

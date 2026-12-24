@@ -4,6 +4,8 @@ shader_type canvas_item;
 // 雪厚 = 落雪 × 接雪 − 化雪 × 化得多快（和 core/nature.gd 里的 depth() 是同一条式子）。
 global uniform float n_fallen;
 global uniform float n_melted;
+global uniform float n_fresh;
+global uniform float n_snowed;
 global uniform float n_wet;
 global uniform float n_pool;
 global uniform float n_rain;
@@ -21,8 +23,8 @@ uniform float direct = 1.0;                    // 直射光有多少：晴天 1�
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float tramp(vec2 at) { vec2 k = texture(trod, at).rg; return k.r * (1.0 - clamp((n_fallen - k.g * 64.0) / 5.0, 0.0, 1.0)); }
-float depth(vec3 n) { return n_fallen * (0.10 + 1.15 * n.r) - n_melted * (0.55 + 1.6 * n.g); }
+float tramp(vec2 at) { vec2 k = texture(trod, at).rg; return k.r * (1.0 - clamp(mod(n_snowed - k.g * 64.0 + 0.3, 64.0) / 5.0, 0.0, 1.0)); }
+float depth(vec3 n) { float c = 0.10 + 1.15 * n.r, old = n_fallen * c - n_melted * (0.55 + 1.6 * n.g), add = n_fresh * c; return add > 0.0 ? max(old, 0.0) + add : old; }
 
 float snow_at(vec2 q) { vec2 at = (q + 0.5) / art_size; float d = depth(texture(nature, at).rgb); return d - tramp(at) * min(max(d, 0.0) * 0.9, 8.0); }
 // 雪面有多高（格）：厚薄本身 + 底下地形透上来的大起伏 + 风吹出来的横纹
@@ -39,7 +41,7 @@ void fragment() {
 	float d = snow_at(px), t = floor(TIME * 10.0) / 10.0;
 	vec3 col = c.rgb;
 	// 刚下的时候是一粒一粒地白，化的时候是一块一块地剩
-	float line = mix(0.12 + 1.1 * hash(floor(px / vec2(2.0, 1.0)) + 3.0), 0.35, clamp(n_melted * 0.8 + (n_fallen - 2.0) * 0.5, 0.0, 1.0));
+	float line = mix(0.12 + 1.1 * hash(floor(px / vec2(2.0, 1.0)) + 3.0), 0.35, clamp((n_melted * 0.8 + (n_fallen - 2.0) * 0.5) * step(n_fresh, 0.6 + n_fallen) + (n_fresh - 2.0) * 0.5, 0.0, 1.0));
 	float day = (1.0 - night);
 	if (d > line) {
 		vec3 s = texture(snow_tex, at).rgb;

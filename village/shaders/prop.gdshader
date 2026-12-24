@@ -5,6 +5,7 @@ global uniform float moon_rim;
 global uniform vec4 rim_color : source_color;
 global uniform float n_fallen;
 global uniform float n_melted;
+global uniform float n_fresh;
 global uniform float n_wet;
 uniform sampler2D snow_tex : filter_nearest;
 uniform float has_snow = 0.0;
@@ -19,7 +20,7 @@ void vertex() { tone = COLOR; }
 void fragment() {
 	vec2 s = TEXTURE_PIXEL_SIZE, size = 1.0 / s, px = floor(UV * size);
 	vec4 c = texture(TEXTURE, UV);
-	float d = n_fallen * 0.98 - n_melted * sunny;
+	float d = max(n_fallen * 0.98 - n_melted * sunny, 0.0) + n_fresh * 0.98;
 	bool white = false;
 	if (has_snow > 0.5 && d > need) {
 		float o = vn(px / vec2(9.0, 7.0) + seed) * 0.72 + vn(px / 3.0 + seed * 3.0) * 0.08 + 0.30 * px.y / size.y - 0.05;

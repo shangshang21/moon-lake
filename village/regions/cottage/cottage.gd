@@ -171,7 +171,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func ambience(night: float) -> Dictionary:
-	return {"amb_fire": 0.9, "amb_night": night * 0.15}
+	return {"amb_fire": 0.9, "amb_night": 0.0 if game.nature.winter() else night * 0.15 * (1.0 - clampf(game.nature.drops * 2.0, 0.0, 1.0)), "amb_rain_roof": smoothstep(0.05, 0.6, game.nature.drops)}
 
 
 ## 她自己找事做的地方：站哪儿、朝哪边、什么动作、头上冒什么泡泡、待多久（秒）。

@@ -44,6 +44,8 @@ var ground_mat: ShaderMaterial
 var _rainfall: ColorRect
 var _trod: Image
 var _trod_tex: ImageTexture
+var _trod_clean := true
+var _trod_round := 0
 var outdoors := true
 var _snowfall: ColorRect
 var _melters: Array[Dictionary] = []    # 会化掉的东西：雪人、雪灯
@@ -183,6 +185,8 @@ func build_ground(sprite: Sprite2D) -> void:
 	if not game.nature.has_meta(key):
 		game.nature.set_meta(key, Image.create(int(SIZE.x / 4.0), int(SIZE.y / 4.0), false, Image.FORMAT_RG8))
 	_trod = game.nature.get_meta(key)
+	_trod_clean = false
+	_trod_round = int(game.nature.snowed / 32.0)
 	_trod_tex = ImageTexture.create_from_image(_trod)
 	ground_mat.set_shader_parameter("trod", _trod_tex)
 
@@ -190,15 +194,16 @@ func build_ground(sprite: Sprite2D) -> void:
 ## 在雪上踩了一脚：那一小块压实一点。走得多了，就成了一条路。
 func tread(p: Vector2) -> void:
 	var c := Vector2i((p / 4.0).floor())
-	var stamp: float = clampf(game.nature.fallen / 64.0, 0.0, 1.0)
+	var stamp: float = fposmod(game.nature.snowed, 64.0) / 64.0
 	for o in [[0, 0, 0.22], [-1, 0, 0.13], [1, 0, 0.13], [0, -1, 0.08], [0, 1, 0.08]]:
 		var q: Vector2i = c + Vector2i(o[0], o[1])
 		if q.x < 0 or q.y < 0 or q.x >= _trod.get_width() or q.y >= _trod.get_height():
 			continue
 		var was := _trod.get_pixelv(q)
-		var left := was.r * (1.0 - clampf((game.nature.fallen - was.g * 64.0) / 5.0, 0.0, 1.0))
+		var left := was.r * (1.0 - clampf(fposmod(game.nature.snowed - was.g * 64.0 + 0.3, 64.0) / 5.0, 0.0, 1.0))
 		_trod.set_pixelv(q, Color(minf(1.0, left + float(o[2])), stamp, 0))
 	_trod_tex.update(_trod)
+	_trod_clean = false
 
 
 func snow_depth(p: Vector2) -> float:
@@ -262,9 +267,21 @@ func _build_snow() -> void:
 		_sunlight.build()
 
 
+## 雪化光了，或者又积了厚厚一层：踩出来的旧路擦掉，免得以后冒出来。
+func _wipe_trod() -> void:
+	var turn := int(game.nature.snowed / 32.0)
+	if not _trod_clean and (game.nature.fallen + game.nature.fresh <= 0.0 or turn != _trod_round):
+		_trod.fill(Color(0, 0, 0))
+		_trod_tex.update(_trod)
+		_trod_clean = true
+	_trod_round = turn
+
+
 func _move_snow() -> void:
 	if _snowfall == null:
 		return
+	if _trod:
+		_wipe_trod()
 	_melt_things()
 	var at: Vector2 = camera.position - (game.view / 2.0).floor()
 	_snowfall.position = at
@@ -274,10 +291,10 @@ func _move_snow() -> void:
 	m.set_shader_parameter("origin", at)
 	var night: float = game.SKY.night_at(game.clock.hour)
 	m.set_shader_parameter("night", night)
-	m.set_shader_parameter("amount", clampf(game.nature.snowing / 1.6, 0.0, 1.0))
+	m.set_shader_parameter("amount", clampf(game.nature.flakes / 1.6, 0.0, 1.0))
 	m.set_shader_parameter("wind", game.nature.wind)
-	_snowfall.visible = game.nature.snowing > 0.03
-	_rainfall.visible = game.nature.raining > 0.02
+	_snowfall.visible = game.nature.flakes > 0.03
+	_rainfall.visible = game.nature.drops > 0.02
 	_rainfall.position = at
 	_rainfall.size = game.view
 	var r := _rainfall.material as ShaderMaterial
@@ -293,6 +310,20 @@ func _move_snow() -> void:
 		ground_mat.set_shader_parameter("direct", l[1])
 		ground_mat.set_shader_parameter("night", night)
 		ground_mat.set_shader_parameter("dusk", game.SKY.dusk_at(game.clock.hour))
+
+
+## 环境声再过一遍天气：雨声大小跟着雨走，雨停了还在滴；刮风有风声；雪积厚了，四周都静下来。
+func weather_sound(levels: Dictionary) -> Dictionary:
+	var n: Node = game.nature
+	var calm: float = 1.0 - clampf(n.drops * 1.6, 0.0, 0.85)          # 下雨的时候虫和鸟都躲起来
+	var hush: float = lerpf(1.0, 0.5, smoothstep(4.0, 12.0, n.snow_average()))
+	for k in levels:
+		levels[k] *= hush * (1.0 if k == "amb_stream" else calm)
+	levels["amb_rain"] = smoothstep(0.03, 0.45, n.drops) * (1.0 - 0.6 * smoothstep(0.6, 0.95, n.drops))
+	levels["amb_storm"] = smoothstep(0.55, 0.95, n.drops)
+	levels["amb_drip"] = smoothstep(0.45, 0.85, maxf(n.wet, minf(n.melt_rate, 1.0))) * (1.0 - smoothstep(0.02, 0.15, n.drops)) * (0.0 if n.frozen > 0.6 else 0.8)
+	levels["amb_wind"] = smoothstep(0.45, 0.95, n.wind)
+	return levels
 
 
 func unshaded() -> CanvasItemMaterial:

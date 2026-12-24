@@ -118,6 +118,7 @@ func _ready() -> void:
 	partner.sheet_name = "moon"
 	partner.leader = hero
 	_fit()
+	_save_when_hidden()
 	saving = qa.is_empty() or qa.has("save")
 	if qa.has("fresh"):
 		SAVE.erase()
@@ -135,6 +136,19 @@ func _ready() -> void:
 		go_to(String(qa.get("region", "moon_lake")), "")
 	clock.minute_changed.connect(_on_minute)
 	_apply_qa()
+
+
+## 网页切到后台、手机锁屏时先存一份：那之后页面随时可能被系统收走。
+var _on_hidden                                   # 得有人拿着它，不然回调会被回收
+
+
+func _save_when_hidden() -> void:
+	if not OS.has_feature("web"):
+		return
+	_on_hidden = JavaScriptBridge.create_callback(func(_args):
+		if String(str(JavaScriptBridge.eval("document.visibilityState", true))) == "hidden":
+			save_game())
+	JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_hidden)
 
 
 ## 画面铺满任何形状的屏幕：先定一个整数放大倍数，让短边落在 270～450 像素之间，
@@ -372,7 +386,12 @@ func sleep_until(hour: float) -> void:
 	var t := create_tween()
 	t.tween_property(fade, "color:a", 1.0, 0.8)
 	t.tween_interval(0.6)
-	t.tween_callback(func(): clock.sleep_to(hour); save_game())
+	t.tween_callback(func():
+		var slept := fposmod(hour - clock.hour, 24.0)
+		clock.sleep_to(hour)
+		nature.catch_up(slept)                 # 睡一觉，外面真的过了一夜
+		nature.rebuild_snowman()
+		save_game())
 	t.tween_property(fade, "color:a", 0.0, 0.8)
 
 
@@ -418,9 +437,10 @@ func _light() -> void:
 	m.set_shader_parameter("ambient", Vector3(sky_tint.color.r, sky_tint.color.g, sky_tint.color.b))
 	m.set_shader_parameter("snow", smoothstep(0.5, 4.0, nature.snow_average()) if region_id != "cottage" else 0.0)
 	var out_here := region_id != "cottage"
+	m.set_shader_parameter("flash", nature.flash * (0.75 if out_here else 0.18))
 	m.set_shader_parameter("origin", corner)
 	m.set_shader_parameter("clouds", smoothstep(0.02, 0.10, nature.cloud) * (1.0 - smoothstep(0.55, 0.80, nature.cloud)) * (1.0 - night) if out_here else 0.0)
-	m.set_shader_parameter("shine", clampf(nature.wet * 1.4 - 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.5, 3.0, nature.snow_average())) if out_here else 0.0)
+	m.set_shader_parameter("shine", clampf(nature.wet * 1.4 - 0.5, 0.0, 1.0) * (1.0 - smoothstep(0.0, 1.2, nature.snow_average())) if out_here else 0.0)
 	m.set_shader_parameter("vignette", 0.08 + 0.18 * night)
 	var outside: bool = region_id != "cottage"
 	RenderingServer.global_shader_parameter_set("moon_rim", smoothstep(0.55, 0.95, night) if outside else 0.0)

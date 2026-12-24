@@ -12,6 +12,7 @@ uniform float vignette = 0.0;
 uniform float snow = 0.0;          // 雪地本来就快到顶了，灯再照上去要收着点，不然一片死白
 uniform vec2 origin = vec2(0.0);
 uniform float clouds = 0.0;        // 多云的白天：云的影子从地上慢慢滑过去
+uniform float flash = 0.0;
 uniform float shine = 0.0;         // 地面湿了多少：灯下拖出一道光
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
@@ -41,6 +42,7 @@ void fragment() {
 	}
 	c = 1.0 - max(1.0 - c, vec3(0.0));
 	c = mix(c, c * c * (3.0 - 2.0 * c), 0.14);
+	c = mix(c, min(c * 1.7 + vec3(0.10, 0.12, 0.20), vec3(1.0)), flash);      // 闪电
 	vec2 q = (UV - 0.5) * vec2(min(1.0, view.x / view.y), min(1.0, view.y / view.x)) * 2.0;
 	c *= 1.0 - vignette * smoothstep(0.35, 1.35, length(q));
 	COLOR = vec4(c, 1.0);

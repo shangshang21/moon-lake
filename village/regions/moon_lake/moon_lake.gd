@@ -230,7 +230,7 @@ func set_time(hour: float, night: float) -> void:
 		var c: Vector2 = camera.position
 		water_mat.set_shader_parameter("moon_at", Vector2(clampf(c.x + 18.0, 600.0, 900.0), clampf(c.y - game.view.y * 0.30, 70.0, 330.0)).round())
 	set_lamps(night)
-	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.raining < 0.1
+	var warm: bool = game.nature.month in [5, 6, 7, 8, 9] and game.nature.drops < 0.1
 	fireflies.emitting = night > 0.6 and warm
 	fireflies.visible = night > 0.3 and warm
 
@@ -369,9 +369,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func ambience(night: float) -> Dictionary:
 	var hp: Vector2 = game.hero.position
 	if winter:
-		return {"amb_snow": 1.0, "amb_stream": clampf(1.0 - game.hero.position.distance_to(Vector2(layout["cascade"][0], layout["cascade"][1])) / 500.0, 0.05, 1.0) * 0.5}
+		return weather_sound({"amb_snow": 1.0, "amb_stream": clampf(1.0 - game.hero.position.distance_to(Vector2(layout["cascade"][0], layout["cascade"][1])) / 500.0, 0.05, 1.0) * 0.5})
 	var near_stream := clampf(1.0 - hp.distance_to(Vector2(layout["cascade"][0], layout["cascade"][1])) / 500.0, 0.1, 1.0)
-	return {"amb_night": night, "amb_lake_day": 1.0 - night, "amb_stream": near_stream * 0.7}
+	return weather_sound({"amb_night": night, "amb_lake_day": 1.0 - night, "amb_stream": near_stream * 0.7})
 
 
 ## 她自己找事做的地方：站哪儿、朝哪边、什么动作、头上冒什么泡泡、待多久（秒）。

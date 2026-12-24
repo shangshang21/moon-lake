@@ -210,6 +210,68 @@ def birds(dur=8.0):
     return out
 
 
+def rain(dur=8.0, hard=1.0):
+    """雨：底下一层沙沙声，上面一颗一颗的雨点，有远有近；大雨雨点密、声音沉。"""
+    rng = random.Random(57)
+    lp, hp = Lowpass(5200 - 1800 * hard), Lowpass(700)
+    out = []
+    for i in range(int(dur * SR)):
+        x = lp(rng.uniform(-1, 1))
+        out.append((x - hp(x)) * (0.16 + 0.16 * hard))
+    for _ in range(int(dur * (70 + 130 * hard))):
+        s = rng.randrange(0, len(out) - 900)
+        f, g, d = rng.uniform(900, 3600), rng.random() ** 3 * 0.5, rng.uniform(0.002, 0.007)
+        ph = rng.uniform(0, 6)
+        for i in range(int(d * 6 * SR)):
+            t = i / SR
+            out[s + i] += (math.sin(2 * math.pi * f * (1 - t * 9) * t + ph) * 0.5 + rng.uniform(-1, 1) * 0.5) * g * math.exp(-t / d)
+    return out
+
+
+def muffled(samples, cutoff=520):
+    """隔着屋顶和窗听见的雨：只剩下闷的那一层。"""
+    a, b = Lowpass(cutoff), Lowpass(cutoff * 1.6)
+    return [b(a(v)) for v in samples]
+
+
+def drips(dur=8.0):
+    """雨停以后屋檐还在滴：稀稀拉拉，一声一声。"""
+    rng = random.Random(58)
+    out = [0.0] * int(dur * SR)
+    t = 0.3
+    while t < dur - 0.4:
+        f, g = rng.choice([880, 1040, 1240, 1480, 1660]), rng.uniform(0.25, 0.9)
+        s = int(t * SR)
+        for i in range(int(0.16 * SR)):
+            tt = i / SR
+            out[s + i] += math.sin(2 * math.pi * f * (1 + tt * 1.8) * tt) * math.exp(-tt / 0.028) * min(1.0, tt / 0.002) * g
+        t += rng.choice([0.42, 0.42, 0.7, 1.1]) * rng.uniform(0.9, 1.15)
+    return out
+
+
+def thunder(dur=5.0, seed=59):
+    """远处的雷：先闷闷一下，再滚过去，滚两三下才散。"""
+    rng = random.Random(seed)
+    a, b = Lowpass(150), Lowpass(90)
+    rolls = [(rng.uniform(0.0, 2.2), rng.uniform(0.4, 1.0), rng.uniform(0.35, 0.9)) for _ in range(5)] + [(0.0, 1.0, 0.5)]
+    out = []
+    for i in range(int(dur * SR)):
+        t = i / SR
+        g = sum(p * min(1.0, (t - s) / 0.09) * math.exp(-(t - s) / d) for s, p, d in rolls if t > s)
+        out.append(b(a(rng.uniform(-1, 1))) * g * min(1.0, (dur - t) / 0.8))
+    return out
+
+
+def weather():
+    write("amb_rain", loop_seamless(rain(hard=0.25)), 0.30)
+    write("amb_storm", loop_seamless(rain(hard=1.0)), 0.46)
+    write("amb_rain_roof", loop_seamless(muffled(rain(hard=0.8))), 0.30)
+    write("amb_drip", loop_seamless(drips()), 0.22)
+    write("amb_wind", loop_seamless(wind()), 0.22)
+    write("thunder_0", thunder(), 0.55)
+    write("thunder_1", thunder(6.0, 61), 0.42)
+
+
 def ambience():
     write("amb_night", loop_seamless(mix(crickets(), [v * 0.6 for v in water_lap()])), 0.35)
     write("amb_lake_day", loop_seamless(mix(water_lap(), [v * 0.5 for v in birds()])), 0.3)
@@ -220,6 +282,11 @@ def ambience():
 
 
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["weather"]:
+        weather()
+        raise SystemExit
     sfx()
+    weather()
     ambience()
     print("audio ok", len(list(OUT.glob("*.wav"))))

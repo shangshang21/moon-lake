@@ -36,6 +36,8 @@ def make(name,paths,seed,garden=None):
         melt-=bump(xx,yy,x,y-150,190,70)*.25;x0,y0,x1,y1=garden;q=(xx>x0-4)&(xx<x1+4)&(yy>y0-2)&(yy<y1+2);melt[q]+=.14;catch[q]-=.08;fur=((yy-408+12)%30>=20);low[q&fur]-=.24;low[q&~fur]+=.35;wx,wy=lay['well'];low+=bump(xx,yy,wx,wy,44,18)*.3
     else:
         dw=nd.distance_transform_edt(op);catch-=np.clip(1-dw/7,0,1)*.28;melt+=np.clip(1-dw/16,0,1)*.10;low+=np.clip(1-dw/22,0,1)*.5
+    if name=='moon_lake':                                                                               # 湖边：最低的一成多真的低下去，下雨才积得住
+        v=np.sort(low[op]);low=np.interp(np.searchsorted(v,low)/len(v),[0,.13,.30,1],[.05,.30,.50,1.])
     low=np.where(op,low,1.)                                                                             # 湖面不算地，不积水
     o=np.dstack([np.clip(v,0,1)*255 for v in(catch,melt,low)]+[np.full((H,W),255.)]);Image.fromarray(o.round().astype(np.uint8)).save(O/f'{name}.png');print(name,'接雪 %.2f 化雪 %.2f 地势 %.2f'%tuple(np.clip(v,0,1)[op].mean() for v in(catch,melt,low)))
     snow.ground(A/name/'ground.png',O/f'{name}_deep.png',41 if name=='moon_lake' else 43,[],garden=None)

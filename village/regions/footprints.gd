@@ -43,8 +43,8 @@ func _process(delta: float) -> void:
 	_tick += delta
 	if _tick > 0.1:                 # 一秒画十次就够了
 		var n: Node = region.game.nature
-		var fade: float = _tick * (0.10 + n.snowing * 0.7 + n.melt_rate * 0.25)
-		var wash: float = _tick * (0.35 + n.raining * 3.0)
+		var fade: float = _tick * (0.10 + n.flakes * 0.7 + n.melt_rate * 0.25)
+		var wash: float = _tick * (0.35 + n.drops * 3.0)
 		for m in _marks:
 			m["age"] += wash if m["mud"] else fade
 		_marks = _marks.filter(func(m: Dictionary) -> bool: return m["age"] < LIFE)

@@ -42,6 +42,14 @@ n_melted={
 "type": "float",
 "value": 0.0
 }
+n_fresh={
+"type": "float",
+"value": 0.0
+}
+n_snowed={
+"type": "float",
+"value": 0.0
+}
 n_wet={
 "type": "float",
 "value": 0.0
